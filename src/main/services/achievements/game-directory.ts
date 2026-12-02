@@ -23,7 +23,7 @@ const NESTED_EXECUTABLE_DIRS = new Set([
   "runtime",
 ]);
 
-const IGNORED_SEARCH_DIRS = new Set([
+export const IGNORED_SEARCH_DIRS = new Set([
   ".git",
   "audio",
   "config",
