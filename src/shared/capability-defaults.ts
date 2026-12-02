@@ -39,6 +39,8 @@ export const CAPABILITY_DEFAULT_MODES: Record<
   discrete_gpu: ["never"],
   // Built for one game each, so there is no default for every game.
   widescreen_patch: ["never"],
+  // Decided per game from its files; there is nothing to set for every game.
+  gog_achievements: ["auto"],
 };
 
 const findRule = (
@@ -72,6 +74,8 @@ export const getCapabilityDefault = (
     case "discrete_gpu":
     case "widescreen_patch":
       return "never";
+    case "gog_achievements":
+      return "auto";
   }
 };
 
@@ -96,6 +100,7 @@ export const capabilityDefaultPatch = (
       };
     case "discrete_gpu":
     case "widescreen_patch":
+    case "gog_achievements":
       return {};
     case "hdr":
     case "hdr_monitor": {

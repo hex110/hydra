@@ -15,6 +15,7 @@ import { OptiScaler } from "@main/services/optiscaler/optiscaler";
 import { getMachineProfile } from "@main/services/machine/machine-profile";
 import { RenoDx, canSwitchMonitorToHdr } from "@main/services/renodx/renodx";
 import { WidescreenPatch } from "@main/services/widescreen-patch/widescreen-patch";
+import { GogAchievements } from "@main/services/gog-achievements/gog-achievements";
 import {
   CAPABILITY_LAUNCH_RULES,
   capabilityOverrideFromMode,
@@ -39,6 +40,7 @@ import type {
 import {
   resolveLaunchRuleCapability,
   resolveDiscreteGpu,
+  resolveGogAchievements,
   resolveLaunchWrapper,
   resolveOnlineFix,
   resolveOptiScaler,
@@ -107,11 +109,15 @@ export const getGameCapabilities = async (
   const capabilities: GameCapability[] = [];
 
   if (isWindowsGame(game)) {
-    const [renoDxStatus, optiScalerStatus, widescreenStatus] =
+    const [renoDxStatus, optiScalerStatus, widescreenStatus, gogStatus] =
       await Promise.all([
         RenoDx.getGameStatus(shop, objectId),
         OptiScaler.getGameStatus(shop, objectId),
         WidescreenPatch.getGameStatus(shop, objectId),
+        GogAchievements.getStatus(game).catch((error) => {
+          logger.warn("Could not check the game's GOG achievements", error);
+          return null;
+        }),
       ]);
     const findRule = (id: "hdr" | "hdr_monitor") =>
       rules.find((rule) => rule.id === CAPABILITY_LAUNCH_RULES[id]);
@@ -166,6 +172,8 @@ export const getGameCapabilities = async (
     );
     const widescreen = resolveWidescreenPatch(game, widescreenStatus);
     if (widescreen) capabilities.push(widescreen);
+    const gogAchievements = resolveGogAchievements(game, gogStatus);
+    if (gogAchievements) capabilities.push(gogAchievements);
   }
 
   if (!isLinux) return capabilities;
@@ -300,6 +308,18 @@ export const setGameCapabilityMode = async (
         break;
       case "widescreen_patch":
         await setWidescreenPatch(game, mode);
+        break;
+      case "gog_achievements":
+        await updateGameRecord(gameKey, (current) => ({
+          capabilityOverrides: withCapabilityOverride(
+            current,
+            id,
+            capabilityOverrideFromMode(mode)
+          ),
+        }));
+        // Off puts the original DLLs back now, or at the next launch while
+        // the game runs.
+        if (mode === "off") await GogAchievements.restore(game);
         break;
       case "discrete_gpu":
         await updateGameRecord(gameKey, (current) => ({

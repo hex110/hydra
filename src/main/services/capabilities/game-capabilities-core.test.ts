@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert";
 import type {
   Game,
+  GameGogAchievementsStatus,
   GameOptiScalerStatus,
   GameRenoDxStatus,
   GameWidescreenPatchStatus,
@@ -9,6 +10,7 @@ import type {
 import {
   resolveLaunchRuleCapability,
   resolveDiscreteGpu,
+  resolveGogAchievements,
   resolveLaunchWrapper,
   resolveOnlineFix,
   resolveOptiScaler,
@@ -381,5 +383,128 @@ describe("resolveWidescreenPatch", () => {
     )!;
     assert.strictEqual(off.mode, "off");
     assert.strictEqual(off.reason.code, "set_off_for_game");
+  });
+});
+
+describe("resolveGogAchievements", () => {
+  const status = (
+    fields: Partial<GameGogAchievementsStatus> = {}
+  ): GameGogAchievementsStatus => ({
+    method: "universelan",
+    installed: null,
+    plan: {
+      method: "universelan",
+      sdkVersion: "1.148.3",
+      buildSdkVersion: "1.148.3",
+      build: "813",
+      cppRuntime: null,
+    },
+    unavailable: null,
+    ...fields,
+  });
+
+  it("is not shown for games that are not GOG builds", () => {
+    assert.equal(resolveGogAchievements(game(), null), null);
+  });
+
+  it("is active on Auto when a build exists", () => {
+    const capability = resolveGogAchievements(game(), status())!;
+    assert.equal(capability.mode, "auto");
+    assert.equal(capability.active, true);
+    assert.deepEqual(capability.reason, {
+      code: "gog_achievements_universelan",
+      params: { sdk: "1.148.3", build: "813", used: "1.148.3", runtime: "-" },
+    });
+  });
+
+  it("names the neighbour build that stands in", () => {
+    const capability = resolveGogAchievements(
+      game(),
+      status({
+        plan: {
+          method: "universelan",
+          sdkVersion: "1.152.10",
+          buildSdkVersion: "1.152.11",
+          build: "813",
+          cppRuntime: null,
+        },
+      })
+    )!;
+    assert.equal(
+      capability.reason.code,
+      "gog_achievements_universelan_fallback"
+    );
+    assert.equal(capability.reason.params?.used, "1.152.11");
+  });
+
+  it("says when Wine's C++ runtime stands in for the game's", () => {
+    const capability = resolveGogAchievements(
+      game(),
+      status({
+        plan: {
+          method: "universelan",
+          sdkVersion: "1.104.2",
+          buildSdkVersion: "1.104.2",
+          build: "813",
+          cppRuntime: "14.0.23506.0",
+        },
+      })
+    )!;
+    assert.equal(
+      capability.reason.code,
+      "gog_achievements_universelan_runtime"
+    );
+    assert.equal(capability.reason.params?.runtime, "14.0.23506.0");
+  });
+
+  it("is not applicable, not failed, for a GOG build without the SDK", () => {
+    const capability = resolveGogAchievements(
+      game({ capabilityOverrides: { gog_achievements: true } }),
+      status({ method: null, plan: null, unavailable: { code: "no_sdk" } })
+    )!;
+    assert.equal(capability.active, false);
+    assert.equal(capability.blocked, false);
+    assert.equal(capability.reason.code, "gog_achievements_no_sdk");
+  });
+
+  it("is blocked when set to On and no build fits", () => {
+    const capability = resolveGogAchievements(
+      game({ capabilityOverrides: { gog_achievements: true } }),
+      status({
+        plan: null,
+        unavailable: { code: "no_build", params: { sdkVersion: "1.40.0" } },
+      })
+    )!;
+    assert.equal(capability.blocked, true);
+    assert.equal(capability.reason.code, "gog_achievements_no_build");
+  });
+
+  it("says Off puts the DLL back at the next launch while it is installed", () => {
+    const capability = resolveGogAchievements(
+      game({ capabilityOverrides: { gog_achievements: false } }),
+      status({ installed: { method: "universelan", version: "1.148.3-b813" } })
+    )!;
+    assert.equal(capability.mode, "off");
+    assert.equal(capability.active, false);
+    assert.equal(capability.reason.code, "gog_achievements_off_restore");
+  });
+
+  it("describes Goldberg in place of GOG's Steam wrapper", () => {
+    const capability = resolveGogAchievements(
+      game(),
+      status({
+        method: "goldberg",
+        installed: { method: "goldberg", version: "release-2026_09_27" },
+        plan: {
+          method: "goldberg",
+          wrapperVersion: "1.2.24",
+          release: "release-2026_09_27",
+        },
+      })
+    )!;
+    assert.deepEqual(capability.reason, {
+      code: "gog_achievements_goldberg_installed",
+      params: { version: "release-2026_09_27", wrapper: "1.2.24" },
+    });
   });
 });

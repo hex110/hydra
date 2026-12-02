@@ -48,6 +48,7 @@ import {
   type ExecutableShortcut,
 } from "../events/helpers/parse-executable-path";
 import { resolveLaunchCommand } from "./resolve-launch-command";
+import { applyDefaultLaunchOptions } from "./default-launch-options";
 import { resolveGameProton } from "./resolve-proton-path";
 import {
   buildWindowsBatchCommand,
@@ -73,6 +74,7 @@ import {
 import { relinkReShadeBeforeLaunch } from "@main/services/game-setup/renodx-step";
 
 import { GameRuns } from "@main/services/game-runs/game-runs";
+import { GogAchievements } from "@main/services/gog-achievements/gog-achievements";
 import { ModStore } from "@main/services/mods/mod-store";
 
 export interface LaunchGameOptions {
@@ -646,6 +648,34 @@ const runCommonRedistPreflight = async (shop: GameShop, objectId: string) => {
   }
 };
 
+/**
+ * GOG builds: UniverseLAN or Goldberg in place of GOG's DLLs, and
+ * UniverseLAN's server, before the game loads them. Recorded in the run;
+ * never throws.
+ */
+const prepareGogAchievements = async (
+  gameKey: string,
+  parsedPath: string,
+  compatibilityContext: LinuxCompatibilityLaunchContext | null
+): Promise<string | null> => {
+  if (!isWindowsExecutable(parsedPath)) return null;
+  const game = await gamesSublevel.get(gameKey).catch(() => null);
+  if (!game) return null;
+  const reportStatus = createUmuStatusReporter(gameKey);
+  const { launchOptions } = await GogAchievements.prepareForLaunch({
+    game,
+    gameKey,
+    executablePath: parsedPath,
+    winePrefixPath: compatibilityContext?.winePrefixPath ?? null,
+    protonPath: compatibilityContext?.protonPath ?? null,
+    // Only progress: the game's own launch reports ready or failed.
+    onStatus: (status) => {
+      if (status.type === "progress") reportStatus(status);
+    },
+  });
+  return launchOptions;
+};
+
 const launchResolvedGame = async (
   gameKey: string,
   shop: GameShop,
@@ -662,6 +692,11 @@ const launchResolvedGame = async (
     logger.error("[Mods] Could not prepare the game's mods for launch", error)
   );
   await GameRuns.start({ shop, objectId, executablePath: parsedPath });
+  // Hydra's additions go first, so the game's own options win on conflicts.
+  launchOptions = applyDefaultLaunchOptions(
+    await prepareGogAchievements(gameKey, parsedPath, compatibilityContext),
+    launchOptions
+  );
   const recordNativeLaunch = () =>
     GameRuns.recordLaunch(gameKey, {
       launcher: "native",

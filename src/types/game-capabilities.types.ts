@@ -11,9 +11,58 @@ export type GameCapabilityId =
   | "widescreen_patch"
   | "mangohud"
   | "gamemode"
-  | "discrete_gpu";
+  | "discrete_gpu"
+  | "gog_achievements";
 
 export type GameCapabilityMode = "auto" | "on" | "off";
+
+/**
+ * How Hydra gets a GOG build's achievements: UniverseLAN in place of the
+ * Galaxy SDK, or Goldberg in place of GOG's Steam wrapper.
+ */
+export type GogAchievementsMethod = "universelan" | "goldberg";
+
+export type GogAchievementsUnavailableCode =
+  /** A GOG build without the Galaxy SDK reports no achievements. */
+  | "no_sdk"
+  /** The game folder has the user's own UniverseLAN.ini. */
+  | "user_setup"
+  /** A Galaxy DLL that is neither GOG's nor UniverseLAN. */
+  | "unknown_dll"
+  /** No UniverseLAN build near this SDK version. */
+  | "no_build"
+  /** Builds exist around this SDK version, but none is shown compatible. */
+  | "unsafe_fallback"
+  /** The builds could not be listed (offline, GitHub not answering). */
+  | "not_checked"
+  /** The game ships a C++ runtime UniverseLAN crashes with (Windows only). */
+  | "old_runtime";
+
+export interface GameGogAchievementsStatus {
+  method: GogAchievementsMethod | null;
+  /** Hydra's replacement is in the game folder now. */
+  installed: { method: GogAchievementsMethod; version: string } | null;
+  /** What the next launch applies, when anything can be applied. */
+  plan:
+    | {
+        method: "universelan";
+        sdkVersion: string;
+        /** The build's SDK version: another one when a neighbour stands in. */
+        buildSdkVersion: string;
+        build: string;
+        /**
+         * The game's own msvcp140.dll version, too old for UniverseLAN, that
+         * Wine's runtime replaces for the game; null when there is none.
+         */
+        cppRuntime: string | null;
+      }
+    | { method: "goldberg"; wrapperVersion: string | null; release: string }
+    | null;
+  unavailable: {
+    code: GogAchievementsUnavailableCode;
+    params?: Record<string, string>;
+  } | null;
+}
 
 export interface GameCapabilityReason {
   /** Translation key suffix: `capability_reason_<code>`. */

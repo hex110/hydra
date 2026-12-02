@@ -60,6 +60,8 @@ export const getCapabilityOverride = (
       );
     case "discrete_gpu":
       return game.capabilityOverrides?.discrete_gpu ?? null;
+    case "gog_achievements":
+      return game.capabilityOverrides?.gog_achievements ?? null;
     case "gamemode":
       return (
         game.capabilityOverrides?.gamemode ??

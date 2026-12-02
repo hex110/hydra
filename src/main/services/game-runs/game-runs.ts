@@ -72,6 +72,7 @@ export const getRunsPath = () =>
   path.join(SystemPath.getPath("userData"), "runs");
 
 const activeRuns = new Map<string, ActiveRun>();
+const finishedListeners = new Set<(gameKey: string) => void>();
 
 const findGameFolder = (shop: GameShop, objectId: string) => {
   const suffix = gameFolderSuffix(shop, objectId);
@@ -245,6 +246,14 @@ const finishRun = (gameKey: string) => {
   activeRuns.delete(gameKey);
   setGameLaunching(gameKey, false);
   if (active.finishTimer) clearTimeout(active.finishTimer);
+
+  for (const listener of finishedListeners) {
+    try {
+      listener(gameKey);
+    } catch (error) {
+      logger.warn("A game run listener failed", { gameKey, error });
+    }
+  }
 
   const { run } = active;
   const endedAtMs = active.exitedAtMs ?? Date.now();
@@ -466,6 +475,25 @@ export const GameRuns = {
       logger.warn("Could not open the game output log", { gameKey, error });
       return null;
     }
+  },
+
+  /** A tool Hydra set up for this launch only, such as a stand-in DLL. */
+  addTool(gameKey: string, tool: GameRunTool) {
+    update(gameKey, (active) => {
+      active.run.tools.push(tool);
+    });
+  },
+
+  /** A log to copy into the run when it ends, if it changed during it. */
+  addLogSource(gameKey: string, source: LogSource) {
+    const active = activeRuns.get(gameKey);
+    if (active) active.logSources.push(source);
+  },
+
+  /** Called once per run, as soon as it ends. */
+  onFinished(listener: (gameKey: string) => void) {
+    finishedListeners.add(listener);
+    return () => finishedListeners.delete(listener);
   },
 
   note(gameKey: string, message: string) {

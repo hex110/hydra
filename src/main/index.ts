@@ -29,6 +29,7 @@ import {
 } from "@main/services";
 import { MAX_ADDON_TITLE_LENGTH } from "@main/services/addon-bridge-core";
 import { startMatugenPalette } from "@main/services/matugen-palette";
+import { GogAchievements } from "@main/services/gog-achievements/gog-achievements";
 import resources from "@locales";
 import { TorrentService } from "./services/torrent-service";
 import { DownloadManager } from "./services/download/download-manager";
@@ -500,6 +501,7 @@ app.on("before-quit", async (e) => {
     }
     DownloadOrchestrator.cancelPendingDebridPreparations();
     PowerSaveBlockerManager.reset();
+    await GogAchievements.stopAll();
     ScreenshotInputService.shutdown();
     try {
       await DownloadManager.pauseDownload();

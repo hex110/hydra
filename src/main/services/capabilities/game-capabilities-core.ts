@@ -11,6 +11,7 @@ import type {
   GameCapabilityMode,
   GameCapabilityNeed,
   GameCapabilityReason,
+  GameGogAchievementsStatus,
   GameOptiScalerStatus,
   GameRenoDxStatus,
   GameWidescreenPatchStatus,
@@ -421,6 +422,83 @@ export const resolveWidescreenPatch = (
       override === true
         ? "widescreen_patch_not_installed"
         : "widescreen_patch_available",
+      params
+    ),
+  });
+};
+
+const GOG_UNAVAILABLE_REASONS: Record<
+  NonNullable<GameGogAchievementsStatus["unavailable"]>["code"],
+  string
+> = {
+  no_sdk: "gog_achievements_no_sdk",
+  user_setup: "gog_achievements_user_setup",
+  unknown_dll: "gog_achievements_unknown_dll",
+  no_build: "gog_achievements_no_build",
+  unsafe_fallback: "gog_achievements_unsafe_fallback",
+  not_checked: "gog_achievements_not_checked",
+  old_runtime: "gog_achievements_old_runtime",
+};
+
+/**
+ * Achievements of a GOG build: UniverseLAN in place of the Galaxy SDK, or
+ * Goldberg in place of GOG's Steam wrapper. Auto applies it when the game's
+ * files allow it; the row is only shown for GOG builds.
+ */
+export const resolveGogAchievements = (
+  game: Game,
+  status: GameGogAchievementsStatus | null
+): GameCapability | null => {
+  if (!status) return null;
+  const override = getCapabilityOverride(game, "gog_achievements");
+
+  if (override === false)
+    return capability("gog_achievements", game, {
+      active: false,
+      reason: reason(
+        status.installed ? "gog_achievements_off_restore" : "set_off_for_game"
+      ),
+    });
+
+  if (!status.plan) {
+    const code = status.unavailable?.code ?? "no_sdk";
+    return capability("gog_achievements", game, {
+      active: false,
+      // Nothing to track is not a failure, even when set to On.
+      blocked: override === true && code !== "no_sdk",
+      reason: reason(GOG_UNAVAILABLE_REASONS[code], status.unavailable?.params),
+    });
+  }
+
+  const plan = status.plan;
+  if (plan.method === "goldberg")
+    return capability("gog_achievements", game, {
+      active: true,
+      reason: reason(
+        status.installed?.method === "goldberg"
+          ? "gog_achievements_goldberg_installed"
+          : "gog_achievements_goldberg",
+        { version: plan.release, wrapper: plan.wrapperVersion ?? "-" }
+      ),
+    });
+
+  const params = {
+    sdk: plan.sdkVersion,
+    build: plan.build,
+    used: plan.buildSdkVersion,
+    runtime: plan.cppRuntime ?? "-",
+  };
+  const installed = status.installed?.method === "universelan";
+  return capability("gog_achievements", game, {
+    active: true,
+    reason: reason(
+      plan.buildSdkVersion !== plan.sdkVersion
+        ? "gog_achievements_universelan_fallback"
+        : plan.cppRuntime
+          ? "gog_achievements_universelan_runtime"
+          : installed
+            ? "gog_achievements_universelan_installed"
+            : "gog_achievements_universelan",
       params
     ),
   });

@@ -134,6 +134,42 @@ describe("scanGogGameFiles", () => {
     assert.equal(component.architecture, "x86");
   });
 
+  it("finds an msvcp140.dll too old for UniverseLAN next to the game", async (t) => {
+    const root = await createTempDirectory(t);
+    await writeFile(
+      path.join(root, "goggame-1590012242.info"),
+      info("1590012242")
+    );
+    await writeFile(path.join(root, "win32", "BattleBrothers.exe"), "");
+    await writeFile(
+      path.join(root, "win32", "Galaxy.dll"),
+      buildPeFile({ machine: "x86", fileVersion: [1, 104, 2, 0] })
+    );
+    await writeFile(
+      path.join(root, "win32", "msvcp140.dll"),
+      buildPeFile({
+        machine: "x86",
+        productName: "Microsoft® Visual Studio® 2015",
+        fileVersion: [14, 0, 23506, 0],
+      })
+    );
+
+    const files = await scanGogGameFiles(root, [path.join(root, "win32")]);
+    assert.deepEqual(files.oldCppRuntime, {
+      filePath: path.join(root, "win32", "msvcp140.dll"),
+      version: "14.0.23506.0",
+    });
+
+    await writeFile(
+      path.join(root, "win32", "msvcp140.dll"),
+      buildPeFile({ machine: "x86", fileVersion: [14, 44, 35211, 0] })
+    );
+    assert.equal(
+      (await scanGogGameFiles(root, [path.join(root, "win32")])).oldCppRuntime,
+      null
+    );
+  });
+
   it("reports a GOG build without the Galaxy SDK, and a user's own UniverseLAN", async (t) => {
     const plain = await createTempDirectory(t);
     await writeFile(

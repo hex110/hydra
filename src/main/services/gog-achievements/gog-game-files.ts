@@ -53,9 +53,51 @@ export interface GogGameFiles {
   components: GogComponent[];
   /** UniverseLAN's game id per Galaxy DLL folder, from `goggame-*.info`. */
   rootGameIds: string[];
+  /** The folders those `goggame-*.info` files are in. */
+  infoDirectories: string[];
   /** A `UniverseLAN.ini` the user put in the game folder themselves. */
   userUniverseLanSetup: string | null;
+  /**
+   * A Microsoft C++ runtime the game ships next to its executable or the
+   * Galaxy SDK that is too old for UniverseLAN (see OLD_CPP_RUNTIME_BELOW).
+   */
+  oldCppRuntime: { filePath: string; version: string } | null;
 }
+
+/**
+ * UniverseLAN is built with Visual Studio 2022 17.10 or newer, whose
+ * std::mutex needs msvcp140.dll 14.40 or newer: with an older one loaded,
+ * it crashes on the first lock (Battle Brothers ships 14.0.23506).
+ */
+export const OLD_CPP_RUNTIME_BELOW = [14, 40];
+const CPP_RUNTIME_DLL = "msvcp140.dll";
+
+const isOlderThan = (version: string, threshold: number[]) => {
+  const parts = version.split(".").map(Number);
+  for (let index = 0; index < threshold.length; index++) {
+    const difference = (parts[index] ?? 0) - threshold[index];
+    if (difference) return difference < 0;
+  }
+  return false;
+};
+
+const findOldCppRuntime = async (directories: string[]) => {
+  for (const directory of directories) {
+    const entry = ((await readDirectory(directory)) ?? []).find(
+      (item) => item.isFile() && item.name.toLowerCase() === CPP_RUNTIME_DLL
+    );
+    if (!entry) continue;
+    const filePath = path.join(directory, entry.name);
+    try {
+      const { fileVersion } = readPeFile(await fs.promises.readFile(filePath));
+      if (fileVersion && isOlderThan(fileVersion, OLD_CPP_RUNTIME_BELOW))
+        return { filePath, version: fileVersion };
+    } catch {
+      // Unreadable: not judged.
+    }
+  }
+  return null;
+};
 
 const readDirectory = async (directory: string) => {
   try {
@@ -91,6 +133,33 @@ export const readGogInfoRootGameId = async (filePath: string) => {
   } catch {
     return null;
   }
+};
+
+/** DLC installed with the game: info files whose game is not the root. */
+export const findGogDlcIds = async (directories: string[]) => {
+  const ids = new Set<string>();
+  await Promise.all(
+    directories.map(async (directory) => {
+      for (const entry of (await readDirectory(directory)) ?? []) {
+        if (!entry.isFile() || !GOG_INFO_FILE_PATTERN.test(entry.name))
+          continue;
+        try {
+          const filePath = path.join(directory, entry.name);
+          if ((await fs.promises.stat(filePath)).size > MAX_GOG_INFO_FILE_SIZE)
+            continue;
+          const info = JSON.parse(
+            await fs.promises.readFile(filePath, "utf-8")
+          );
+          const gameId = toGogGameId(info?.gameId);
+          const rootGameId = toGogGameId(info?.rootGameId);
+          if (gameId && rootGameId && gameId !== rootGameId) ids.add(gameId);
+        } catch {
+          // Not a readable info file.
+        }
+      }
+    })
+  );
+  return [...ids].sort((a, b) => a.localeCompare(b));
 };
 
 export const findGogRootGameIds = async (directories: string[]) => {
@@ -229,13 +298,17 @@ export const scanGogGameFiles = async (
         .map((component) => path.dirname(component.filePath))
     ),
   ];
-  const infoDirectories = (
-    await Promise.all(
-      galaxyDirectories.map((directory) =>
-        findInfoDirectoryAbove(directory, searchRoot)
-      )
-    )
-  ).filter((directory): directory is string => directory !== null);
+  const infoDirectories = [
+    ...new Set(
+      (
+        await Promise.all(
+          galaxyDirectories.map((directory) =>
+            findInfoDirectoryAbove(directory, searchRoot)
+          )
+        )
+      ).filter((directory): directory is string => directory !== null)
+    ),
+  ];
 
   // UniverseLAN prefers a UniverseLAN.ini in the working, DLL or exe folder.
   let userUniverseLanSetup: string | null = null;
@@ -257,7 +330,13 @@ export const scanGogGameFiles = async (
       (await hasGogInfoFile(searchRoot)) ||
       (await Promise.all(extraDirectories.map(hasGogInfoFile))).some(Boolean),
     components,
-    rootGameIds: await findGogRootGameIds([...new Set(infoDirectories)]),
+    rootGameIds: await findGogRootGameIds(infoDirectories),
+    infoDirectories,
     userUniverseLanSetup,
+    // Windows looks in the executable's folder first; Unity also loads
+    // plugins with their own folder first.
+    oldCppRuntime: await findOldCppRuntime([
+      ...new Set([...extraDirectories, ...galaxyDirectories]),
+    ]),
   };
 };
