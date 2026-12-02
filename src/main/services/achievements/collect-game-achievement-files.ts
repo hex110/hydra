@@ -1,5 +1,6 @@
 import type { AchievementFile, Game } from "@types";
 
+import { SystemPath } from "../system-path";
 import { Wine } from "../wine";
 import {
   findAchievementFileInSteamPath,
@@ -12,6 +13,7 @@ import {
   findNestedAchievementFiles,
   type NestedAchievementFiles,
 } from "./find-nested-achievement-files";
+import { getPrefixLocalAppDataPaths } from "./universe-lan-locations";
 
 interface CollectGameAchievementFilesOptions {
   includeSteamCache?: boolean;
@@ -22,6 +24,21 @@ interface CollectGameAchievementFilesOptions {
 
 const getEffectiveWinePrefixPath = (game: Game) =>
   Wine.getEffectivePrefixPath(game.winePrefixPath, game.objectId) ?? "";
+
+/** Where UniverseLAN keeps its data for this game: `%LOCALAPPDATA%`. */
+const getLocalAppDataPaths = (game: Game) => {
+  if (process.platform === "win32") {
+    return process.env.LOCALAPPDATA ? [process.env.LOCALAPPDATA] : [];
+  }
+
+  const winePrefixPath = getEffectiveWinePrefixPath(game);
+  if (!winePrefixPath) return [];
+
+  return getPrefixLocalAppDataPaths(
+    winePrefixPath,
+    SystemPath.getPath("home").split("/").pop() ?? ""
+  );
+};
 
 const dedupeAchievementFiles = (achievementFiles: AchievementFile[]) => {
   const filesByKey = new Map<string, AchievementFile>();
@@ -55,6 +72,7 @@ export const collectGameAchievementFiles = async (
       findNestedAchievementFiles(getEffectiveWinePrefixPath(game)),
     findGameDirectoryAchievementFiles(resolveGameExecutablePath(game), {
       awaitLocations: awaitGameDirectoryLocations,
+      localAppDataPaths: getLocalAppDataPaths(game),
     }),
   ]);
 

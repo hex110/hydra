@@ -10,6 +10,12 @@ import {
   readDirectorySafe,
 } from "./game-directory.js";
 import { findSteamSettingsDirectories } from "./metadata-export/find-steam-settings-directories.js";
+import { findGogRootGameIds } from "../gog-achievements/gog-game-files.js";
+import {
+  UNIVERSE_LAN_ACHIEVEMENTS_FILE_NAME,
+  UNIVERSE_LAN_DATA_DIR_NAME,
+  getUniverseLanAchievementPaths,
+} from "./universe-lan-locations.js";
 
 const OBJECT_ID_DIR_PATTERN = /^\d+$/;
 
@@ -25,16 +31,23 @@ const RELATIVE_FILE_LOCATIONS: { type: Cracker; segments: string[] }[] = [
     type: Cracker.ali213,
     segments: ["Profile", ANY_PROFILE_DIR, "Stats", "Achievements.Bin"],
   },
+  {
+    type: Cracker.universeLan,
+    segments: [UNIVERSE_LAN_DATA_DIR_NAME, UNIVERSE_LAN_ACHIEVEMENTS_FILE_NAME],
+  },
 ];
 
 export interface GameDirectoryLocations {
   bases: string[];
   steamSettingsDirectories: string[];
+  /** GOG game ids UniverseLAN keeps its data under, from goggame-*.info. */
+  gogRootGameIds: string[];
 }
 
 export const EMPTY_GAME_DIRECTORY_LOCATIONS: GameDirectoryLocations = {
   bases: [],
   steamSettingsDirectories: [],
+  gogRootGameIds: [],
 };
 
 export const resolveGameDirectoryLocations = async (
@@ -47,7 +60,11 @@ export const resolveGameDirectoryLocations = async (
     findSteamSettingsDirectories(executablePath),
   ]);
 
-  return { bases, steamSettingsDirectories };
+  return {
+    bases,
+    steamSettingsDirectories,
+    gogRootGameIds: await findGogRootGameIds(bases),
+  };
 };
 
 const resolveCandidatePaths = async (base: string, segments: string[]) => {
@@ -116,16 +133,45 @@ const findSteamSettingsFiles = async (steamSettingsDirectories: string[]) => {
   return achievementFiles;
 };
 
-export const findAchievementFilesInLocations = async ({
-  bases,
-  steamSettingsDirectories,
-}: GameDirectoryLocations): Promise<AchievementFile[]> => {
+const findUniverseLanFiles = async (
+  localAppDataPaths: string[],
+  gogRootGameIds: string[]
+) => {
+  const achievementFiles: AchievementFile[] = [];
+
+  await Promise.all(
+    getUniverseLanAchievementPaths(localAppDataPaths, gogRootGameIds).map(
+      async (filePath) => {
+        if (await isFile(filePath)) {
+          achievementFiles.push({ type: Cracker.universeLan, filePath });
+        }
+      }
+    )
+  );
+
+  return achievementFiles;
+};
+
+/**
+ * `localAppDataPaths` are where UniverseLAN keeps its per-game data: the
+ * user's `%LOCALAPPDATA%`, or the one inside the game's Wine prefix.
+ */
+export const findAchievementFilesInLocations = async (
+  {
+    bases,
+    steamSettingsDirectories,
+    gogRootGameIds = [],
+  }: GameDirectoryLocations,
+  localAppDataPaths: string[] = []
+): Promise<AchievementFile[]> => {
   if (!bases.length && !steamSettingsDirectories.length) return [];
 
-  const [relativeFiles, steamSettingsFiles] = await Promise.all([
-    findRelativeFiles(bases),
-    findSteamSettingsFiles(steamSettingsDirectories),
-  ]);
+  const [relativeFiles, steamSettingsFiles, universeLanFiles] =
+    await Promise.all([
+      findRelativeFiles(bases),
+      findSteamSettingsFiles(steamSettingsDirectories),
+      findUniverseLanFiles(localAppDataPaths, gogRootGameIds),
+    ]);
 
-  return [...relativeFiles, ...steamSettingsFiles];
+  return [...relativeFiles, ...steamSettingsFiles, ...universeLanFiles];
 };

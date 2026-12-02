@@ -254,6 +254,42 @@ export const processRld = (
   return newUnlockedAchievements;
 };
 
+// CSimpleIniA::GetBoolValue, which UniverseLAN reads the file with: values
+// starting with t, y or 1, and "on", are true.
+const isIniTrue = (value: unknown) => {
+  if (typeof value !== "string" && typeof value !== "number") return false;
+  const normalized = String(value).trim().toLowerCase();
+  return /^[ty1]/.test(normalized) || normalized === "on";
+};
+
+/**
+ * UniverseLAN's Achievements.ini, one section per achievement API name:
+ *
+ * [ACH_NAME]
+ * Unlocked=true
+ * UnlockTime=1700000000
+ */
+export const processUniverseLan = (
+  unlockedAchievements: Record<string, Record<string, string | number>>
+): UnlockedAchievement[] => {
+  const newUnlockedAchievements: UnlockedAchievement[] = [];
+
+  for (const [name, achievement] of Object.entries(unlockedAchievements)) {
+    if (!name || !isIniTrue(achievement?.Unlocked)) continue;
+
+    const unlockTime = Number(achievement.UnlockTime);
+    newUnlockedAchievements.push({
+      name,
+      unlockTime:
+        Number.isFinite(unlockTime) && unlockTime > 0
+          ? unlockTime * 1000
+          : Date.now(),
+    });
+  }
+
+  return newUnlockedAchievements;
+};
+
 export const processUserStats = (
   unlockedAchievements: any
 ): UnlockedAchievement[] => {
