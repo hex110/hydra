@@ -25,14 +25,18 @@ they are shown.
 - The full launch command and the environment Hydra added: launch rules, DLL
   overrides, `PROTON_*` variables.
 - The tools Hydra installed in the game, with their versions: OptiScaler,
-  ReShade and RenoDX, OnlineFix.
+  ReShade and RenoDX, OnlineFix, and for a GOG build UniverseLAN (its build,
+  the Galaxy SDK it stands in for, whether its server was started or shared)
+  or Goldberg ([GOG builds](achievements.md#gog-builds)).
 - For a game with mods on: whether it started through **Play (modded)** or
   **Play**, the loader (none until loaders exist) and the mods that were on,
   in load order, with version and source. The run's `summary.md` has them
   under **Mods**, and a failed modded run has **Copy mods report**
   ([Mods](mods.md#activity-and-reports)).
 - Events during the launch, such as umu-run failing and Hydra trying Wine
-  instead.
+  instead. For a GOG build: each DLL Hydra replaced or put back, where the
+  unlocks are saved, why nothing was set up, and Wine's C++ runtime standing in
+  for an old one.
 
 ## Logs
 
@@ -41,13 +45,14 @@ run's folder three seconds later, once umu and Proton have finished writing; if
 Hydra quits in between (a reboot right after the game closes), the run keeps
 its ending but has no logs:
 
-| File              | From                                                             |
-| ----------------- | ---------------------------------------------------------------- |
-| `umu.log`         | This run's part of the game's umu log, launch line onwards       |
-| `proton.log`      | Proton's own log (`PROTON_LOG=1`), which every launch overwrites |
-| `ReShade.log`     | The game folder, also used by RenoDX                             |
-| `OptiScaler.log`  | The game folder                                                  |
-| `game-output.log` | A native game's stdout and stderr, written straight into the run |
+| File                     | From                                                                          |
+| ------------------------ | ----------------------------------------------------------------------------- |
+| `umu.log`                | This run's part of the game's umu log, launch line onwards                    |
+| `proton.log`             | Proton's own log (`PROTON_LOG=1`), which every launch overwrites              |
+| `ReShade.log`            | The game folder, also used by RenoDX                                          |
+| `OptiScaler.log`         | The game folder                                                               |
+| `game-output.log`        | A native game's stdout and stderr, written straight into the run              |
+| `universelan-server.log` | UniverseLAN's server output (clients connecting and accepted), for GOG builds |
 
 Proton writes its log to `<userData>/logs/proton/steam-<id>.log`, one file
 per game that every launch overwrites, not to your home folder. With

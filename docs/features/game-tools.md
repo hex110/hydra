@@ -25,17 +25,18 @@ Windows, Save import with no save sync). Links to a merged section
 the host tab scrolled to it, and the tab list stays in view while a long tab
 scrolls.
 
-| Capability              | Platforms | Auto means                                                                                          |
-| ----------------------- | --------- | --------------------------------------------------------------------------------------------------- |
-| OnlineFix               | Linux     | Loaded when OnlineFix files are found; there is no On, as there would be nothing to load            |
-| HDR                     | Linux     | The built-in HDR launch rule's setting for every game                                               |
-| HDR: switch the monitor | Linux     | The `hypr-hdr` launch rule's setting for every game                                                 |
-| RenoDX HDR mod          | All       | Installed during setup when a mod exists, a display accepts HDR and **Tool defaults** is Auto       |
-| OptiScaler              | All       | Installed during setup when the game qualifies, the GPU gains from it and **Tool defaults** is Auto |
-| Widescreen patch        | All       | Nothing installed: a per-game patch exists for the game ([details](widescreen-patch.md))            |
-| MangoHud                | Linux     | The global setting, or a launch rule that turns it on                                               |
-| GameMode                | Linux     | On where `gamemoderun` is installed, unless **Tool defaults** says Never                            |
-| Second GPU              | Linux     | Off: games stay on the GPU that drives the screen (shown on hybrid laptops only)                    |
+| Capability              | Platforms | Auto means                                                                                                             |
+| ----------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------- |
+| OnlineFix               | Linux     | Loaded when OnlineFix files are found; there is no On, as there would be nothing to load                               |
+| HDR                     | Linux     | The built-in HDR launch rule's setting for every game                                                                  |
+| HDR: switch the monitor | Linux     | The `hypr-hdr` launch rule's setting for every game                                                                    |
+| RenoDX HDR mod          | All       | Installed during setup when a mod exists, a display accepts HDR and **Tool defaults** is Auto                          |
+| OptiScaler              | All       | Installed during setup when the game qualifies, the GPU gains from it and **Tool defaults** is Auto                    |
+| Widescreen patch        | All       | Nothing installed: a per-game patch exists for the game ([details](widescreen-patch.md))                               |
+| MangoHud                | Linux     | The global setting, or a launch rule that turns it on                                                                  |
+| GameMode                | Linux     | On where `gamemoderun` is installed, unless **Tool defaults** says Never                                               |
+| Second GPU              | Linux     | Off: games stay on the GPU that drives the screen (shown on hybrid laptops only)                                       |
+| GOG achievements        | All       | On when the game ships GOG's Galaxy SDK or Steam wrapper and a fitting replacement exists ([below](#gog-achievements)) |
 
 Tools apply to Windows games only, except MangoHud and GameMode, which wrap
 any game.
@@ -75,6 +76,7 @@ choices carry over:
 | RenoDX, OptiScaler | `*AutoInstallDisabled`      | `capabilityOverrides.<id>`  |
 | MangoHud, GameMode | `capabilityOverrides.<id>`  | `capabilityOverrides.<id>`  |
 | Widescreen patch   | `capabilityOverrides.<id>`  | `capabilityOverrides.<id>`  |
+| GOG achievements   | `capabilityOverrides.<id>`  | `capabilityOverrides.<id>`  |
 
 A MangoHud or GameMode switch that was ticked before (`autoRunMangohud`,
 `autoRunGamemode`) reads as On. Before Tools, a game could not turn MangoHud or
@@ -146,6 +148,28 @@ Auto is off for now, and the row is per game only (not in Tool defaults):
 offload has not yet been confirmed with a game on real hardware. On the
 owner's laptop (MX550 next to Intel UHD), DXVK picking the MX550 without the
 offload variables gave a black screen, which is why its session forces Intel.
+
+## GOG achievements
+
+GOG builds only save achievements through the GOG Galaxy app. The row is
+shown for GOG builds (a `goggame-*.info` file or a Galaxy DLL in the folder)
+and says what the next launch does:
+
+- **UniverseLAN** in place of the Galaxy SDK, with its server, when a build
+  exists for the game's SDK version, or a neighbouring build is shown to
+  match ("UniverseLAN 1.152.11 is used for Galaxy SDK 1.152.10"). When the game
+  ships a C++ runtime too old for UniverseLAN, the reason says the game runs
+  with Wine's.
+- **Goldberg** in place of GOG's Steam wrapper.
+- Inactive with the reason: no Galaxy SDK (nothing to track, never Blocked),
+  the game's own UniverseLAN setup, an unknown DLL, no build for the SDK
+  version, neighbours not shown to match, an old C++ runtime on Windows, or
+  the releases could not be listed. On makes these Blocked.
+
+There is no setting for every game: whether it applies depends on each
+game's files. **Off** puts the game's own DLL back at once, or at the next
+launch while the game runs. How it works, and the evidence behind the
+version rule, is in [Achievements](achievements.md#gog-builds).
 
 ## Defaults for every game
 

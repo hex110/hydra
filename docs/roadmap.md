@@ -957,6 +957,24 @@ it's wanted.
       results inline under the library matches, not a button; see
       [Library](features/library.md).
 
+## GOG achievements
+
+Shipped 2026-12-02 ([GOG builds](features/achievements.md#gog-builds),
+[Tools](features/game-tools.md#gog-achievements)): GOG builds, which only save
+achievements through the GOG Galaxy app, get UniverseLAN in place of the
+Galaxy SDK (with its server, in a prefix of its own on Linux) or Goldberg in
+place of GOG's Steam wrapper, as a per-game Tools row. A rewrite of upstream's
+unmerged #3146 (Windows only, a global setting, exact SDK versions only).
+Beyond it: Linux, the Steam wrapper, missing SDK versions through UniverseLAN's
+compatibility table or a header-and-strings comparison, installed DLC, and
+games that ship a C++ runtime too old for UniverseLAN.
+
+- [ ] Let a game update know about the swapped DLL instead of swapping again
+      at the next launch.
+- [ ] Two GOG games needing different UniverseLAN builds at once (one port).
+- [ ] Goldberg's `achievements.json` without a Hydra account.
+- [ ] Tested by playing: an unlock in UNSIGHTED, Battle Brothers and MOLE.
+
 ## Launch tool conflicts
 
 Found 2026-10-18: GOverlay's `bgmod` wrapper (v1.9.4, in

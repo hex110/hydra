@@ -39,6 +39,7 @@ summary that links there. Add a row here when a feature adds a new fact.
 | Other external links (Steam, SteamDB, PCGamingWiki)               | **Links** sidebar section                                                                                                                                                         |
 | RenoDX mod, ReShade version, HDR mod status                       | **Options → Tools**, the RenoDX part below the tool list                                                                                                                          |
 | Which tools apply (OnlineFix, HDR, RenoDX, …), why                | **Options → Tools** ([Tools and fixes](game-tools.md)); others link there                                                                                                         |
+| How a GOG build's achievements are saved (UniverseLAN, Goldberg)  | **Options → Tools**, the GOG achievements row ([Tools and fixes](game-tools.md#gog-achievements)); the run records what a launch did                                              |
 | Past launches: outcome, exit code, tools, logs                    | **Options → Compatibility**, the Runs part ([Game runs](game-runs.md))                                                                                                            |
 
 ## Requirements and languages

@@ -42,6 +42,7 @@ new code, and a rule every affected game benefits from over a per-game hack.
 | A new file host                                                                       | A hoster resolver, a `Downloader` value, its URI prefix, its name, and errors if needed | `src/main/services/hosters/`, `Downloader` and `getOwnDownloadersForUri`, `download-manager.ts`, `DOWNLOADER_NAME`           |
 | TorBox should fetch a host's links                                                    | Add the host's prefix                                                                   | `src/shared/torbox-hosters.ts` (check `/webdl/hosters` first)                                                                |
 | An AnkerGames archive is not picked up                                                | Archive name matching                                                                   | `matchBrowserDownload` in `src/shared/ankergames.ts`                                                                         |
+| A GOG build's achievements are not saved                                              | The GOG achievements capability; read the run's notes and `universelan-server.log`      | `src/main/services/gog-achievements/`; [GOG builds](achievements.md#gog-builds)                                              |
 
 Things that need the person's own choice (a different Proton, a tool on or
 off) belong in the game's options, not in a fix. A fix that is only right for
