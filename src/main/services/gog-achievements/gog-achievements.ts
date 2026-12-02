@@ -602,7 +602,10 @@ export const GogAchievements = {
     let launchOptions: string | null = null;
     try {
       const files = await scanGameFiles(options.executablePath);
-      if (!files.isGogBuild && !files.components.length)
+      if (
+        !files.isGogBuild &&
+        !files.components.some((component) => component.replacedByHydra)
+      )
         return { launchOptions };
 
       if (getCapabilityOverride(options.game, "gog_achievements") === false) {

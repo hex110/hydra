@@ -69,7 +69,13 @@ export const resolveGogAchievementsStatus = async (
   files: GogGameFiles,
   dependencies: GogAchievementsStatusDependencies
 ): Promise<GameGogAchievementsStatus | null> => {
-  if (!files.isGogBuild && !files.components.length) return null;
+  // Only GOG builds: a Steam build may ship a Galaxy DLL it never calls.
+  // A swap Hydra made stays visible, so it can be turned off.
+  if (
+    !files.isGogBuild &&
+    !files.components.some((component) => component.replacedByHydra)
+  )
+    return null;
 
   let installed: GameGogAchievementsStatus["installed"] = null;
   for (const component of files.components) {

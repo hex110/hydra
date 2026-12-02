@@ -98,10 +98,10 @@ describe("resolveGogAchievementsStatus", () => {
     });
   });
 
-  it("ignores games that are not GOG builds", async () => {
+  it("ignores games that are not GOG builds, even with a Galaxy DLL", async () => {
     assert.equal(
       await resolveGogAchievementsStatus(
-        files({ isGogBuild: false }),
+        files({ isGogBuild: false, components: [component({})] }),
         dependencies()
       ),
       null
