@@ -135,6 +135,39 @@ describe("swapDll and restoreDll", () => {
     assert.equal(await exists(path.join(path.dirname(root), "outside")), true);
   });
 
+  it("swaps GOG's Steam wrapper only for its exact ProductName", async (t) => {
+    const root = await createTempDirectory(t);
+    const dllPath = path.join(root, "steam_api64.dll");
+    const replacementPath = path.join(root, "goldberg.dll");
+    await fs.writeFile(
+      replacementPath,
+      buildPeFile({ productName: "GSE Client API" })
+    );
+    const wrapperSwap = () =>
+      swapDll({
+        dllPath,
+        replacementPath,
+        expectedProductName: "GOG Galaxy Steam Wrapper",
+        tool: "goldberg",
+        version: "release-2026_09_27",
+      });
+
+    await fs.writeFile(
+      dllPath,
+      buildPeFile({ productName: "Steam Client API" })
+    );
+    await assert.rejects(wrapperSwap(), SwapRefusedError);
+
+    await fs.writeFile(
+      dllPath,
+      buildPeFile({ productName: "GOG Galaxy Steam Wrapper" })
+    );
+    const marker = await wrapperSwap();
+    assert.equal(marker.tool, "goldberg");
+    assert.equal(marker.originalProductName, "GOG Galaxy Steam Wrapper");
+    assert.equal(await restoreDll(dllPath), "restored");
+  });
+
   it("does nothing for a DLL Hydra never replaced", async (t) => {
     const { dllPath, original } = await setUp(t);
 

@@ -55,7 +55,12 @@ import {
   type GogComponent,
   type GogGameFiles,
 } from "./gog-game-files";
-import { readPeFile, readPeImports, type PeByteSource } from "./pe-file";
+import {
+  readPeFile,
+  readPeImports,
+  toSdkVersion,
+  type PeByteSource,
+} from "./pe-file";
 import { missingExports } from "./universe-lan-builds";
 import {
   AUTHENTICATION_KEY_NAME,
@@ -159,6 +164,7 @@ const ensureSwapped = async ({
   version,
   record,
   check,
+  sdkVersion,
 }: {
   component: GogComponent;
   replacementPath: string;
@@ -168,6 +174,8 @@ const ensureSwapped = async ({
   record: LaunchRecord;
   /** Problems that rule the swap out, checked before the first swap. */
   check: () => Promise<string | null>;
+  /** The Galaxy SDK version the replacement is for, when it must match. */
+  sdkVersion?: string;
 }) => {
   const dllPath = component.filePath;
   if (component.replacedByHydra) {
@@ -185,6 +193,13 @@ const ensureSwapped = async ({
   if (current.productName !== expectedProductName) {
     record.note(
       `${dllPath} is ${JSON.stringify(current.productName)}, not ${expectedProductName}; left alone`
+    );
+    return false;
+  }
+  // A game update may have brought another SDK version since the scan.
+  if (sdkVersion && toSdkVersion(current.fileVersion) !== sdkVersion) {
+    record.note(
+      `${dllPath} is now Galaxy SDK ${toSdkVersion(current.fileVersion)}, not ${sdkVersion}; left alone until the next launch`
     );
     return false;
   }
@@ -341,6 +356,7 @@ const applyUniverseLan = async (
       tool: "universelan",
       version: packageName,
       record,
+      sdkVersion: plan.sdkVersion,
       check: async () => {
         const missing = missingExports(
           readPeFile(await fs.promises.readFile(dll.filePath)).exports,
