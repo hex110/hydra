@@ -3,6 +3,25 @@
 What we plan to add or fix. Shipped features are documented in
 `docs/features/`; move an item there (and out of this file) when it ships.
 
+## Fix first
+
+- [ ] **Crash loop when resuming an in-place extraction.** Found 2026-12-06.
+      Extracting `Sovereign.Tower.Build.26789456.7z` (a solid 7z, 2.35 GB out
+      of 961 MB) in place crashed Hydra Plus on a native `tokio-rt-worker`
+      thread (`SIGTRAP`, memory climbing to 4–6 GB within ~20 s; one core dump
+      was 29 GB). The download stayed flagged `extracting` with
+      `inPlaceArchives` set, so every start resumed it
+      (`[Startup] Resuming interrupted extraction`) and crashed again, until
+      the DB entry was edited by hand. The journal had `"resume": null` while
+      the archive was already cut back (904 MB of 961 MB), which is the
+      suspect in `hatchzip-core` 0.1.8
+      (`native/hydra-native/src/in_place_extraction.rs`); the core dump had no
+      symbols, so the cause isn't confirmed. To do: reproduce with a solid 7z
+      of that size; find the allocation that runs away; fix or bound it.
+      Whatever the cause, a crash must not repeat on the next start: record
+      the resume attempt before running it, and after a crash mark the
+      extraction failed instead of resuming it.
+
 ## Principles
 
 Decided 2026-10-31. Hydra Plus is for anyone playing on Linux, not only the
