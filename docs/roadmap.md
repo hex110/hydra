@@ -717,6 +717,21 @@ Three pull requests landed on upstream `main` up to 0efc3fadb; the
   (0efc3fadb). Our builds don't set `RENDERER_VITE_EXTERNAL_RESOURCES_URL`,
   so that bundle never loads, and the CSP stays closed to hosts we don't use.
 
+## Upstream 4.4.2 and 4.4.3
+
+Four pull requests landed on upstream `main` up to 1582ab849 (4.4.2), and
+4.4.3 added one more on its release branch. The 2026-12-06 sync took two:
+
+- **Taken:** hosters and the HTTP downloader send one random desktop-browser
+  user agent per run instead of a fixed Firefox 144 string, with
+  `user-agents` 2.x (#3183); a torrent that was downloading when Hydra closed
+  is resumed through the download queue on startup, so the Downloads page
+  shows it as active again, and stale progress polls from a replaced download
+  are dropped (#3198).
+- **Skipped:** the Steam Store session sync fix (#3197; our Steam integration
+  is deleted), upstream's version bumps (#3186, 4.4.3), and the Hydra Neo
+  installer card for the Neo canary (#3207, release branch only).
+
 ## See and steer what Hydra does to a game
 
 Decided 2026-10-29. The goal is that installing a game and pressing Play is

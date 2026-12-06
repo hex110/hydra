@@ -76,6 +76,10 @@ one machine belongs in the person's own launch rules.
   and a wrapper in `download-manager.ts`, the renderer and Big Picture name
   tables). A single downloader table would make it one entry; much of this is
   upstream code, so it is kept as it is for now to keep merges cheap.
+- Hoster resolvers and the HTTP downloader send `browserUserAgent`
+  (`src/main/helpers/browser-user-agent.ts`): one random desktop-browser user
+  agent per run, so an unlock and the download it starts look like the same
+  browser. A new hoster uses it instead of its own hard-coded string.
 - A wrong archive password only says "Extraction failed"; there is no prompt.
 - Only Inno Setup installers run unattended; NSIS (`/S`) and MSI would need a
   detector each and a test with a real installer.
