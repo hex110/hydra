@@ -146,7 +146,7 @@ export const runFacetCounts = async ({
     counts.retryAfter =
       now +
       (rateLimit !== null
-        ? getRateLimitPauseMs(rateLimit, FACET_COUNTS_COOLDOWN_MS)
+        ? getRateLimitPauseMs(rateLimit, FACET_COUNTS_COOLDOWN_MS, now)
         : FACET_COUNTS_COOLDOWN_MS);
   }
 
