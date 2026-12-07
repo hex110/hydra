@@ -844,6 +844,19 @@ Not scheduled: a history view of older save versions (the newest few are
 kept, see [Storage](features/save-sync.md#storage)); emulator memory-card
 cloud saves (`emulation-cloud-saves.ts`) still use Hydra Cloud only.
 
+**Browse when Hydra's API is down or rate-limited.** Added 2026-12-08. Browse
+runs every query as `/catalogue/search` on Hydra's server, so a 429 or an
+outage leaves it with an error page. Fall back to the local copies of the
+download sources (`<userData>/download-sources/<id>.json`, see
+[Local source matching](features/local-source-matching.md)): list their
+releases matched to Steam games by title on this machine, with details and
+art from Steam, and say above the results that this is a limited offline
+view. Limits to accept or solve: title matching misses some releases,
+non-Steam and Classics entries need Hydra's index, and tag, genre and
+popularity filters over thousands of games would need a local index built
+from Steam data. Start after the rate-limit fix (facet counts and the
+recommender stopping at the first 429) has landed.
+
 ## Design and QoL
 
 Found by comparing the library, home page, catalogue and game page with
