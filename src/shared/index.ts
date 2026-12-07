@@ -479,3 +479,4 @@ export * from "./matugen-palette";
 export * from "./system-requirements/hardware-table";
 export * from "./system-requirements/hardware-match";
 export * from "./system-requirements/requirements";
+export * from "./hydra-rate-limit";

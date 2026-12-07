@@ -7,6 +7,8 @@ export interface FacetCounts {
   total?: number;
   /** Values whose last request failed; the next run asks for these again. */
   pending: { tags: string[]; genres: string[] };
+  /** No run before this time: the last one was rate-limited or failed. */
+  retryAfter?: number;
 }
 
 /** What the person's own library suggests as filters. */

@@ -24,6 +24,7 @@ import {
   summarizeNetworkLogPayload,
 } from "./network-log-payload";
 import { summarizeNetworkError } from "./network-error-summary";
+import { noteHydraRateLimit } from "./hydra-rate-limit";
 import {
   HydraAuthContextTracker,
   waitForHydraAuthRefresh,
@@ -702,6 +703,7 @@ export class HydraApi {
     options: HydraApiOptions | undefined,
     generation: number
   ) {
+    noteHydraRateLimit(err);
     if (options?.needsAuth === false) return Promise.reject(err);
     return this.handleUnauthorizedError(err, generation);
   }
