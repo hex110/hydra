@@ -1,5 +1,6 @@
 import { criticScoresSublevel } from "@main/level";
 import { HydraApi } from "./hydra-api";
+import { getHydraRateLimitedUntil } from "./hydra-rate-limit";
 import { logger } from "./logger";
 
 const CACHE_MS = 30 * 24 * 60 * 60 * 1000;
@@ -86,7 +87,9 @@ export const getCriticScores = async (
 
   const worker = async () => {
     for (let batch = batches.shift(); batch; batch = batches.shift()) {
-      const scores = await requestBatch(batch);
+      // After a rate-limit reply the remaining batches stay unknown for now.
+      const scores =
+        getHydraRateLimitedUntil() === null ? await requestBatch(batch) : null;
       if (!scores) {
         batch.forEach((appId) => result.set(appId, null));
         continue;

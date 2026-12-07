@@ -42,6 +42,7 @@ import {
   gamesSublevel,
 } from "@main/level";
 import { HydraApi } from "./hydra-api";
+import { getHydraRateLimitedUntil } from "./hydra-rate-limit";
 import { logger } from "./logger";
 import { getPlayActivity } from "./play-activity";
 import { getCatalogueRowDetails } from "./catalogue-row-details";
@@ -59,6 +60,8 @@ import { getSteamSimilarGames } from "./steam-similar";
 import { searchSteamStorePages } from "./steam-store-search";
 
 const CACHE_MS = 6 * 60 * 60 * 1000;
+/** A pool cut short by the rate limit is built again after this. */
+const PARTIAL_POOL_MS = 5 * 60 * 1000;
 const RECENT_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -110,6 +113,8 @@ interface Pool {
   candidates: PoolCandidate[];
   /** Steam ids that came from a search limited to the person's download sources. */
   downloadable: Set<string> | null;
+  /** Hydra's search was rate-limited part way: not kept past the pause. */
+  partial?: boolean;
 }
 
 let libraryCache: Promise<LibraryData> | null = null;
@@ -450,11 +455,23 @@ const buildPool = async (
 
   const searchTags = [...new Set([...options.leanTags, ...group.anchors])];
   const searched = new Set<string>();
-  for (const tagId of searchTags) {
-    for (const sortBy of SEARCH_SORTS) {
-      const ids = await searchSteamIds(tagId, sortBy, options, sourceFilter);
-      ids?.forEach((id) => searched.add(id));
+  const searches = searchTags.flatMap((tagId) =>
+    SEARCH_SORTS.map((sortBy) => ({ tagId, sortBy }))
+  );
+  let skipped = 0;
+  for (const [index, { tagId, sortBy }] of searches.entries()) {
+    // Once Hydra says "too many requests", the rest would only keep it saying so.
+    if (getHydraRateLimitedUntil() !== null) {
+      skipped = searches.length - index;
+      break;
     }
+    const ids = await searchSteamIds(tagId, sortBy, options, sourceFilter);
+    ids?.forEach((id) => searched.add(id));
+  }
+  if (skipped > 0) {
+    logger.warn(
+      `[Recommender] Hydra's search is rate-limited; skipped ${skipped} of ${searches.length} tag searches`
+    );
   }
 
   const [steamSearched, released] = options.downloadableOnly
@@ -496,6 +513,7 @@ const buildPool = async (
     noSources: false,
     candidates,
     downloadable: options.downloadableOnly ? searched : null,
+    partial: skipped > 0,
   };
 };
 
@@ -574,7 +592,13 @@ const getPool = (
       (stored) =>
         stored ??
         buildPool(group, options, hidden).then((built) => {
-          if (built.candidates.length > 0) void storePool(key, built);
+          if (built.partial) {
+            setTimeout(() => {
+              if (poolCache.get(key) === pool) poolCache.delete(key);
+            }, PARTIAL_POOL_MS).unref?.();
+          } else if (built.candidates.length > 0) {
+            void storePool(key, built);
+          }
           return built;
         })
     )
