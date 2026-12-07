@@ -45,6 +45,7 @@ import { getClassicsPlatformGroup } from "./classics-platform-group";
 import {
   chooseBrowseBackend,
   NON_GAME_STEAM_GENRES,
+  isHydraRateLimitError,
   orderFacetItems,
   passesBrowseExtras,
   toHydraSearchPayload,
@@ -115,6 +116,9 @@ const classicsPlatformGroups = [
 ] as const;
 
 const PAGE_SIZE = CATALOGUE_PAGE_SIZE;
+
+/** Why a search failed: Hydra's rate limit reads differently from the rest. */
+type SearchFailure = "failed" | "rate-limited";
 /** Below this width the filters move into a drawer. */
 const NARROW_QUERY = "(max-width: 1100px)";
 
@@ -209,7 +213,8 @@ export function CatalogueBrowse({
   const [isLoading, setIsLoading] = useState(true);
 
   const [results, setResults] = useState<CatalogueSearchResult[]>([]);
-  const [searchFailed, setSearchFailed] = useState(false);
+  const [searchError, setSearchError] = useState<SearchFailure | null>(null);
+  const searchFailed = searchError !== null;
   const [resultsMode, setResultsMode] = useState(mode);
 
   const [itemsCount, setItemsCount] = useState(0);
@@ -294,11 +299,14 @@ export function CatalogueBrowse({
       downloadSources: DownloadSource[],
       offset: number,
       mode: "modern" | "classics"
-    ): Promise<{
-      edges: CatalogueSearchResult[];
-      count: number;
-      backend: BrowseBackend;
-    } | null> => {
+    ): Promise<
+      | {
+          edges: CatalogueSearchResult[];
+          count: number;
+          backend: BrowseBackend;
+        }
+      | { failure: SearchFailure }
+    > => {
       const avoid = avoidTagsRef.current;
       const backend =
         mode === "classics" ? "hydra" : chooseBrowseBackend(filters, avoid);
@@ -314,7 +322,7 @@ export function CatalogueBrowse({
             logger.error("Steam store search failed", error);
             return null;
           });
-        return page ? { ...page, backend } : null;
+        return page ? { ...page, backend } : { failure: "failed" };
       }
 
       const { platforms, ...restFilters } = toHydraSearchPayload(filters);
@@ -346,9 +354,13 @@ export function CatalogueBrowse({
         })
         .catch((error: unknown) => {
           logger.error("Catalogue search failed", error);
-          return null;
+          return {
+            failure: isHydraRateLimitError(error)
+              ? ("rate-limited" as const)
+              : ("failed" as const),
+          };
         });
-      if (!response) return null;
+      if ("failure" in response) return response;
       if (backend === "hydra") return { ...response, backend };
 
       // Hydra's search can't leave tags out or ask for players: drop what
@@ -384,17 +396,18 @@ export function CatalogueBrowse({
         mode: "modern" | "classics",
         key: string
       ) => {
-        const response = await fetchPage(filters, downloadSources, 0, mode);
+        const page = await fetchPage(filters, downloadSources, 0, mode);
 
         if (requestId !== requestSequenceRef.current) return;
 
+        const response = "failure" in page ? null : page;
         resultsKeyRef.current = key;
         setResults(response?.edges ?? []);
         setBackend(response?.backend ?? "hydra");
         setResultsMode(mode);
         setItemsCount(response?.count ?? 0);
         setPagesLoaded(1);
-        setSearchFailed(response === null);
+        setSearchError("failure" in page ? page.failure : null);
         setIsLoading(false);
       },
       500
@@ -410,7 +423,7 @@ export function CatalogueBrowse({
       pagesLoaded * PAGE_SIZE,
       mode
     );
-    if (requestId === requestSequenceRef.current && response) {
+    if (requestId === requestSequenceRef.current && !("failure" in response)) {
       setResults((current) => appendCatalogueResults(current, response.edges));
       setItemsCount(response.count);
       setPagesLoaded((current) => current + 1);
@@ -439,7 +452,7 @@ export function CatalogueBrowse({
       setResultsMode(mode);
       setItemsCount(cached.itemsCount);
       setPagesLoaded(cached.pagesLoaded);
-      setSearchFailed(false);
+      setSearchError(null);
       setIsLoading(false);
       pendingScrollRef.current = cached.scrollTop;
       return;
@@ -1138,7 +1151,13 @@ export function CatalogueBrowse({
                 )}
               </SkeletonTheme>
             ) : searchFailed ? (
-              <p className="catalogue__search-error">{t("search_failed")}</p>
+              <p className="catalogue__search-error">
+                {t(
+                  searchError === "rate-limited"
+                    ? "search_rate_limited"
+                    : "search_failed"
+                )}
+              </p>
             ) : mode === "classics" ? (
               visibleResults.map((game) => (
                 <GameItemClassics

@@ -377,6 +377,7 @@
     "saved_search_save": "Save this search",
     "saved_search_delete": "Delete {{name}}",
     "search_failed": "Couldn't load the catalogue. Check your connection and try again.",
+    "search_rate_limited": "Hydra's catalogue is busy right now. Try again in a minute.",
     "filter_count": "{{filterCount}} available",
     "clear_filters": "Clear",
     "release_year": "Release Year",
