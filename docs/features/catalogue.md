@@ -156,7 +156,10 @@ and tags, not "because you played X".
    games, Hydra's search for each anchor (best rated and most popular),
    Steam's store search for its first two anchors with your avoid list left
    out, and the most reviewed games of the last year. Kept six hours, also
-   across a restart.
+   across a restart. The per-anchor searches run one after another and stop
+   at Hydra's rate limit (see [Rate limit](#rate-limit)); a group cut short
+   uses what it found and is built again five minutes later instead of being
+   kept.
 5. **The anchor rule.** A candidate must carry one of the group's anchors (or
    a tag of its family) among its first five tags, and gets a small bonus the
    rarer the anchor and the higher up it is. This is what keeps a game that
@@ -300,6 +303,20 @@ icon until the new answer replaces it in one go. When the refresh fails the
 old list stays; For you says from when. The recommender's candidates are kept
 the same way for six hours.
 
+## Rate limit
+
+Hydra's API answers too many requests with 429 and `request/rate-limited`.
+`HydraApi` notes every such reply (`hydra-rate-limit.ts`): for two minutes, or
+the `Retry-After` if longer, the background jobs that fan out over the search
+send nothing more. The facet counts end their run and cool down
+([Counts](#filters)), the recommender skips its remaining per-anchor searches,
+and critic scores leave the remaining batches unknown. Requests the user asks
+for (Browse, a chart, a game page) are never held back. When Browse's own
+search is rate-limited it says "Hydra's catalogue is busy right now. Try
+again in a minute." (`catalogue.search_rate_limited`) instead of the
+connection message; `isHydraRateLimitError` in `@shared` reads the error both
+as an HTTP error and as the message the IPC bridge passes on.
+
 ## Charts
 
 One table and a right-hand column with the chart picker and the filters. The
@@ -366,11 +383,21 @@ Sections start folded, except **Tags** and any section with a selection. The
 **Counts.** Next to each tag and genre, in grey, is how many games the
 catalogue has with it ("Games in the catalogue with this tag or genre" says the
 tooltip). The search API returns no facet counts, so a main-process job
-(`catalogue-facet-counts.ts`) asks once per value (`take: 5`, four at a time,
-about 500 requests), at most once a day, the first time the catalogue opens.
-It keeps the result in the database (`catalogueFacetCounts`) and tells the page
-when it is done; a value whose request failed keeps yesterday's count and is
-asked for again the next time. The counts are for the whole catalogue, not for
+(`catalogue-facet-counts.ts`, the run itself in `catalogue-facet-count-run.ts`)
+asks once per value (`take: 5`, two at a time with a short pause between
+requests, about 500 requests), at most once a day, the first time the
+catalogue opens. It keeps the result in the database (`catalogueFacetCounts`)
+and tells the page when it counted anything; a value whose request failed
+keeps yesterday's count and is asked for again the next time. The first
+rate-limit reply from Hydra (429, `request/rate-limited`) ends the run: the
+requests not yet sent are not sent, everything unfinished stays pending, and
+what was counted is saved. A run that was rate-limited or failed (five
+failures in a row also end it) stores a `retryAfter` 45 minutes on, or the
+API's `Retry-After` if longer, and no run, pending retries included, starts
+before it. Before 2026-12-08 the run had no such stop: on every catalogue
+visit it retried hundreds of pending values at once, each rejected at once,
+which kept the limit tripped and broke the page's own search. The counts are
+for the whole catalogue, not for
 the current filters: live counts would take a request per value on every
 change. A value with no games is hidden unless selected, which replaces the
 old check of the 45 most popular tags.
