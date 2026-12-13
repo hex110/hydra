@@ -732,6 +732,27 @@ Four pull requests landed on upstream `main` up to 1582ab849 (4.4.2), and
   is deleted), upstream's version bumps (#3186, 4.4.3), and the Hydra Neo
   installer card for the Neo canary (#3207, release branch only).
 
+## Upstream 5.0 (end of the Electron line)
+
+Upstream shipped Hydra 5.0 on 2026-12-11: a native desktop app in Rust and
+GPUI, with a web app in `web/`. It replaced the Electron tree on upstream
+`main` in one commit (d8f48f2e6), under a new licence (Apache 2.0 with the
+Commons Clause). Everything after it on `main` is Hydra 5 work (CI, Cargo
+profiles, save-stats schemas, 5.0.1) and can't be merged into this Electron
+fork. The `release/v4.4.x` branches keep serving Electron installs, but so far
+they only carry the migration screen that moves people to Hydra 5 and the
+Recap 2026 home banner. From now on, Electron fixes can only come from those
+branches, so expect most syncs to bring nothing. The 2026-12-13 sync took the
+last two Electron pull requests from `main`:
+
+- **Taken:** souvenir uploads back off on a 429 quota reply and stop on a
+  409 souvenir conflict instead of retrying (#3213); the leftover Featurebase
+  checks in the window manager and modal are removed (#3215).
+- **Skipped:** Hydra 5 itself and everything after it on `main`; the Neo
+  migration takeover screen (#3229, #3230, #3231), the Recap 2026 hero banner
+  (#3220, #3221, #3222) and the code-signed Neo installer card (#3216, #3223)
+  on the release branches.
+
 ## See and steer what Hydra does to a game
 
 Decided 2026-10-29. The goal is that installing a game and pressing Play is
