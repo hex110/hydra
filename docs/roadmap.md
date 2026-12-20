@@ -753,6 +753,22 @@ last two Electron pull requests from `main`:
   (#3220, #3221, #3222) and the code-signed Neo installer card (#3216, #3223)
   on the release branches.
 
+The 2026-12-20 sync found 25 more pull requests on `main` (Hydra 5.0.2 and
+5.0.3), all native, and nothing new on the release branches:
+
+- **Ported:** the startup refresh of stored download sources from #3300.
+  The catalogue's download source filter sends the fingerprint stored with
+  each source, and that was only refreshed by **Sync sources** in Settings,
+  so a stale one left the filter empty. Rewritten for the Electron main
+  process, with the same guard against a removed source coming back.
+- **Not ported, worth a look by hand:** the torrent speed work (#3330:
+  libtorrent settings after qBittorrent's, announcing to all trackers and
+  tiers, a checked tracker list, saved resume data and DHT nodes). It needs a
+  new settings entry point in the C++ torrent bridge and rebuilt prebuilts.
+- **Skipped:** everything else, which is GPUI, the bundled `rusty-leveldb`,
+  Windows-only (taskbar pins, WebView2, PowerShell flags, exe version info),
+  CI, the Recap takeover or version bumps.
+
 ## See and steer what Hydra does to a game
 
 Decided 2026-10-29. The goal is that installing a game and pressing Play is
