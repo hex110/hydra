@@ -442,6 +442,14 @@ Hydra users and was called Highest rating before) and Most reviewed.
 the toolbar that opens it as a drawer over the results (Esc or **Close
 filters** shuts it).
 
+**Download source filter.** The catalogue filters by the fingerprint stored
+with each download source, which the API can change when a source's games
+change. Startup refreshes the stored sources from `/download-sources/sync`
+(after the source migration, before the new-options check), as **Sync
+sources** in Settings does, and Browse reloads its source list when that
+finishes; a source removed while the request ran is not written back
+(`refresh-download-sources.ts`, from upstream #3300).
+
 ## Library state
 
 Rows show **In library** or **Installed** next to the title for games you

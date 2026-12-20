@@ -1,6 +1,7 @@
 import { HydraApi } from "@main/services";
 import { downloadSourcesSublevel } from "@main/level";
 import { LocalSources } from "@main/services/local-sources/local-sources";
+import { withDownloadSourcesWriteLock } from "@main/helpers/merge-synced-download-sources";
 import { registerEvent } from "../register-event";
 
 const removeDownloadSource = async (
@@ -18,14 +19,18 @@ const removeDownloadSource = async (
     void HydraApi.delete(`/profile/download-sources?${params.toString()}`);
   }
 
-  if (removeAll) {
-    const sourceIds = await downloadSourcesSublevel.keys().all();
-    await downloadSourcesSublevel.clear();
-    for (const sourceId of sourceIds) await LocalSources.forget(sourceId);
-  } else if (downloadSourceId) {
+  const removedIds = await withDownloadSourcesWriteLock(async () => {
+    if (removeAll) {
+      const sourceIds = await downloadSourcesSublevel.keys().all();
+      await downloadSourcesSublevel.clear();
+      return sourceIds;
+    }
+    if (!downloadSourceId) return [];
     await downloadSourcesSublevel.del(downloadSourceId);
-    await LocalSources.forget(downloadSourceId);
-  }
+    return [downloadSourceId];
+  });
+
+  for (const sourceId of removedIds) await LocalSources.forget(sourceId);
 };
 
 registerEvent("removeDownloadSource", removeDownloadSource);

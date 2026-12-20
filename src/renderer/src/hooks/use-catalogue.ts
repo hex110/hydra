@@ -91,6 +91,11 @@ export function useCatalogue() {
     });
   }, []);
 
+  useEffect(
+    () => window.electron.onDownloadSourcesSynced(getDownloadSources),
+    [getDownloadSources]
+  );
+
   useEffect(() => {
     getSteamFilters();
     getSteamPublishers();

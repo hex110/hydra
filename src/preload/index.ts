@@ -1041,6 +1041,12 @@ contextBridge.exposeInMainWorld("electron", {
     ipcRenderer.invoke("removeDownloadSource", url, removeAll),
   getDownloadSources: () => ipcRenderer.invoke("getDownloadSources"),
   syncDownloadSources: () => ipcRenderer.invoke("syncDownloadSources"),
+  onDownloadSourcesSynced: (cb: () => void) => {
+    const listener = (_event: Electron.IpcRendererEvent) => cb();
+    ipcRenderer.on("on-download-sources-synced", listener);
+    return () =>
+      ipcRenderer.removeListener("on-download-sources-synced", listener);
+  },
   getDownloadSourcesCheckBaseline: () =>
     ipcRenderer.invoke("getDownloadSourcesCheckBaseline"),
   getDownloadSourcesSinceValue: () =>

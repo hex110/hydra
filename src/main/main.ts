@@ -38,6 +38,8 @@ import {
   groupedSouvenirWorker,
 } from "@main/services";
 import { migrateDownloadSources } from "./helpers/migrate-download-sources";
+import { refreshDownloadSources } from "./helpers/refresh-download-sources";
+import { summarizeNetworkError } from "./services/network-error-summary";
 import { addBundledCommandsToPath } from "./services/bundled-commands";
 import { addHydraBinToPath } from "./services/cloud-save/save-store/rclone-setup";
 import { GameRuns } from "./services/game-runs/game-runs";
@@ -208,6 +210,12 @@ export const loadState = async () => {
     (async () => {
       await migrateDownloadSources().catch((error) =>
         logger.error("Failed to migrate download sources", error)
+      );
+      await refreshDownloadSources().catch((error) =>
+        logger.error(
+          "Failed to refresh download sources",
+          summarizeNetworkError(error)
+        )
       );
       await DownloadSourcesChecker.checkForChanges();
     })();
