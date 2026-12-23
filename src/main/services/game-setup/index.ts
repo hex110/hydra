@@ -1,4 +1,5 @@
 import { GameSetup } from "./game-setup";
+import { gogDlcStep } from "./gog-dlc-step";
 import { installedVersionStep } from "./installed-version-step";
 import { onlineFixStep } from "./online-fix-step";
 import { optiScalerStep } from "./optiscaler-step";
@@ -10,6 +11,7 @@ import { winePrefixStep } from "./wine-prefix-step";
 
 GameSetup.registerStep(installedVersionStep);
 GameSetup.registerStep(winePrefixStep);
+GameSetup.registerStep(gogDlcStep);
 GameSetup.registerStep(onlineFixStep);
 GameSetup.registerStep(saveImportStep);
 GameSetup.registerStep(reShadeStep);

@@ -71,6 +71,7 @@ import {
   checkOptiScalerBeforeLaunch,
   fixOptiScalerProxyDllBeforeLaunch,
 } from "@main/services/game-setup/optiscaler-step";
+import { waitForGogDlcInstall } from "@main/services/game-setup/gog-dlc-step";
 import { relinkReShadeBeforeLaunch } from "@main/services/game-setup/renodx-step";
 
 import { GameRuns } from "@main/services/game-runs/game-runs";
@@ -589,6 +590,7 @@ const prepareLinuxCompatibilityForLaunch = async (
     canonicalWinePrefixPath: context.winePrefixPath,
     prefixSource: game?.winePrefixPath ? "game" : "default",
   });
+  await waitForGogDlcInstall(levelKeys.game(shop, objectId));
   await cleanupStaleCompatibilityProcesses(objectId, context.winePrefixPath);
 
   if (!shouldPrepareForCloudSave) {

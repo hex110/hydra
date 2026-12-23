@@ -22,6 +22,7 @@ run.
 | ----- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 50    | Installed version    | Records which release is installed, for [updates](updates.md).                                                                                                                                                                                   |
 | 100   | Wine prefix          | Linux, Windows executables only. Creates the game's prefix with `umu-run createprefix`, using the game's Proton version or the default one. Skipped if the prefix is already valid, or when **Create the game's Wine prefix right away** is off. |
+| 150   | GOG DLC              | Linux, GOG builds only. Runs the DLC installers that came with the download. See [GOG DLC](#gog-dlc).                                                                                                                                            |
 | 200   | OnlineFix            | Linux, Windows executables only. Detects OnlineFix in the game folder and copies Steam's client files into the prefix. See [OnlineFix games](online-fix.md).                                                                                     |
 | 300   | Save import          | Linux, Windows executables only. Looks for the game's saves and achievements on Windows installs and imports them or asks first. See [Save and achievement import](save-import.md).                                                              |
 | 440   | ReShade              | Applies your ReShade settings to the game's `ReShade.ini`, if it has one. See [ReShade overlay key](#reshade-overlay-key).                                                                                                                       |
@@ -56,6 +57,8 @@ restored (see [OptiScaler](optiscaler.md#files-removed-outside-hydra)).
 
 - **Wine prefix** creates the prefix even when automatic prefix creation is
   off.
+- **GOG DLC** installs DLC that is still missing, even when installing without
+  the wizard is off.
 - **OnlineFix** detects the files again and copies any missing Steam client
   files.
 - **ReShade** applies the settings to `ReShade.ini` again, for example after
@@ -67,6 +70,35 @@ restored (see [OptiScaler](optiscaler.md#files-removed-outside-hydra)).
 - **Post-install command** runs the command again even if it already ran.
 
 **Run game setup** runs every step this way.
+
+## GOG DLC
+
+GOG's offline installers come one per product: the game, and each DLC on its
+own. After the game is installed, this step runs the DLC installers from the
+same download, one at a time and unattended, in the game's prefix.
+
+- **Which installers.** Files the installer check accepts
+  (`listInstallers`) whose version resource says `GOG.com` and that are Inno
+  Setup. The product must be named after the game ("Game - Expansion",
+  "Game: Expansion") or sit in a `DLC`, `Expansions` or `Addons` folder, so
+  another game in a bundle ("Game 2") is left alone.
+- **What is installed already.** Each GOG product leaves a
+  `goggame-<id>.info` in the game folder with the same name and build id as its
+  installer. DLC that has one is skipped, unless it is from an older build and
+  the installer matches the game's current build. An older installer never
+  replaces newer files.
+- **When it does not install.** The game is running, or **Settings → Proton
+  and Wine → Game setup** has installing without the wizard turned off. The
+  Setup log names the DLC; **Run again** installs it.
+- **Launching meanwhile.** A launch waits for a DLC installer that is running,
+  because it ends any Wine process left in the prefix.
+- **Installing a newer version** with **Run installer** over a game that already
+  has an executable runs only this step afterwards.
+
+The step checks the info files again afterwards and lists DLC that did not
+install. Native Linux builds (`.sh` installers) and Windows are not covered.
+The code is `gog-dlc.ts` (which installers) and `gog-dlc-step.ts` in
+`src/main/services/game-setup/`.
 
 ## Preparing prefixes for existing games
 

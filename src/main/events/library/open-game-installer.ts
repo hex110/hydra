@@ -11,20 +11,19 @@ import type {
   InstallerRunMode,
   UserPreferences,
 } from "@types";
-import {
-  GameFilesManager,
-  logger,
-  Umu,
-  Wine,
-  WindowManager,
-} from "@main/services";
-import { UmuEarlyExitError } from "@main/services/umu-launch-monitor";
+import { GameFilesManager, logger, Wine, WindowManager } from "@main/services";
+import { GameSetup } from "@main/services/game-setup";
+import { GOG_DLC_STEP_ID } from "@main/services/game-setup/gog-dlc-step";
 import { resolveDownloadFolder } from "@main/services/download-game-folder";
 import { findDownloadInstaller } from "@main/helpers/find-game-installer";
 import {
   INNO_SILENT_ARGS,
   isInnoSetupInstaller,
 } from "@main/helpers/silent-installer";
+import {
+  isSuccessfulExit,
+  launchInstallerWithUmu,
+} from "@main/helpers/umu-installer";
 import {
   endInstallerRun,
   markInstallerRunLive,
@@ -48,7 +47,6 @@ interface InstallerLaunchResult {
 }
 
 const UAC_DECLINED_EXIT_CODE = 1223;
-const SUCCESS_EXIT_CODES = new Set([0, 1641, 3010]);
 const INSTALLER_STARTED_MARKER = "HYDRA_INSTALLER_STARTED";
 const INSTALLER_EXIT_MARKER = "HYDRA_INSTALLER_EXIT=";
 
@@ -66,9 +64,6 @@ const releaseRunningInstaller = (
     runningInstallers.delete(gameKey);
   }
 };
-
-const isSuccessfulExit = (exitCode: number | null) =>
-  exitCode !== null && SUCCESS_EXIT_CODES.has(exitCode);
 
 const ELEVATED_INSTALLER_COMMAND = [
   "$ErrorActionPreference = 'Stop'",
@@ -224,37 +219,6 @@ const launchInstallerElevated = async (
     env: { ...process.env, HYDRA_INSTALLER_PATH: filePath },
     captureOutput: true,
   });
-
-const launchInstallerWithUmu = async (
-  filePath: string,
-  args: string[],
-  options: InstallerLaunchOptions
-) => {
-  let launched = false;
-
-  try {
-    await Umu.launchExecutable(filePath, args, {
-      gameId: options.gameId,
-      winePrefixPath: options.winePrefixPath,
-      protonPath: options.protonPath,
-      onExit: (exitCode) => {
-        if (launched) options.onExit(exitCode);
-      },
-    });
-  } catch (error) {
-    if (!(error instanceof UmuEarlyExitError) || error.failureMessage) {
-      throw error;
-    }
-
-    logger.info(
-      `[GameInstaller] Installer exited early under umu-run: ${error.message}`
-    );
-    options.onExit(error.code);
-    return;
-  }
-
-  launched = true;
-};
 
 const trackedLaunch = (
   filePath: string,
@@ -448,10 +412,20 @@ const handleInstallerExit = async (
     return;
   }
 
+  const game = await gamesSublevel.get(gameKey).catch(() => null);
   const executableFound = await new GameFilesManager(
     shop,
     objectId
   ).searchAndBindInstalledExecutable(installerStartedAt, winePrefixPath);
+
+  // Finding the executable runs the whole setup. A newer version installed
+  // over a game that already has one does not, but its DLC is still missing.
+  if (game?.executablePath) {
+    void GameSetup.enqueue(shop, objectId, {
+      reason: "download-complete",
+      steps: [GOG_DLC_STEP_ID],
+    });
+  }
 
   const exitedQuickly =
     Date.now() - installerStartedAt < QUICK_INSTALLER_EXIT_MS;

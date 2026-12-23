@@ -226,6 +226,10 @@ other installers always open their wizard. An installer is recognised by the
 `Inno Setup Setup Data` marker in the first megabyte of the file
 (`src/main/helpers/silent-installer.ts`).
 
+**DLC installers.** GOG ships each DLC as an installer of its own, usually in
+a `DLC` folder next to the game's. **Install** runs the game's installer;
+[game setup](game-setup.md#gog-dlc) then runs the DLC ones.
+
 **Running it again.** Game options → Downloads → **Installer** names the
 installer file Hydra found in the download folder and offers **Run installer**
 (the Install behaviour above), with an arrow for **Install automatically** or

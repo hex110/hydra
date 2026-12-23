@@ -80,6 +80,12 @@ const collectInstallerCandidates = async (
   return [...candidates, ...nestedCandidates.flat()];
 };
 
+/** Every installer in an unpacked download, the game's own and any others. */
+export const listInstallers = async (folderPath: string) =>
+  (await collectInstallerCandidates(folderPath, folderPath, 0)).map(
+    ({ filePath }) => filePath
+  );
+
 const SECONDARY_INSTALLER_PATTERN =
   /(?:^|[_\-. ])(?:dlc|patch|update|addon|soundtrack|ost)(?:[_\-. ]|$)/;
 

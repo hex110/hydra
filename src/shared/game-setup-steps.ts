@@ -8,6 +8,7 @@
 export const GAME_SETUP_STEP_IDS = [
   "installed-version",
   "wine-prefix",
+  "gog-dlc",
   "online-fix",
   "save-import",
   "reshade",
