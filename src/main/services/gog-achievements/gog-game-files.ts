@@ -135,29 +135,49 @@ export const readGogInfoRootGameId = async (filePath: string) => {
   }
 };
 
+/** A game or DLC installed by GOG, from its `goggame-<id>.info`. */
+export interface GogProduct {
+  gameId: string;
+  /** The base game's id; the same as `gameId` for the base game itself. */
+  rootGameId: string;
+  name: string | null;
+  buildId: string | null;
+}
+
+export const readGogProducts = async (
+  directory: string
+): Promise<GogProduct[]> => {
+  const products: GogProduct[] = [];
+  for (const entry of (await readDirectory(directory)) ?? []) {
+    if (!entry.isFile() || !GOG_INFO_FILE_PATTERN.test(entry.name)) continue;
+    try {
+      const filePath = path.join(directory, entry.name);
+      if ((await fs.promises.stat(filePath)).size > MAX_GOG_INFO_FILE_SIZE)
+        continue;
+      const info = JSON.parse(await fs.promises.readFile(filePath, "utf-8"));
+      const gameId = toGogGameId(info?.gameId);
+      const rootGameId = toGogGameId(info?.rootGameId);
+      if (!gameId || !rootGameId) continue;
+      products.push({
+        gameId,
+        rootGameId,
+        name: typeof info.name === "string" ? info.name.trim() : null,
+        buildId: toGogGameId(info.buildId),
+      });
+    } catch {
+      // Not a readable info file.
+    }
+  }
+  return products;
+};
+
 /** DLC installed with the game: info files whose game is not the root. */
 export const findGogDlcIds = async (directories: string[]) => {
-  const ids = new Set<string>();
-  await Promise.all(
-    directories.map(async (directory) => {
-      for (const entry of (await readDirectory(directory)) ?? []) {
-        if (!entry.isFile() || !GOG_INFO_FILE_PATTERN.test(entry.name))
-          continue;
-        try {
-          const filePath = path.join(directory, entry.name);
-          if ((await fs.promises.stat(filePath)).size > MAX_GOG_INFO_FILE_SIZE)
-            continue;
-          const info = JSON.parse(
-            await fs.promises.readFile(filePath, "utf-8")
-          );
-          const gameId = toGogGameId(info?.gameId);
-          const rootGameId = toGogGameId(info?.rootGameId);
-          if (gameId && rootGameId && gameId !== rootGameId) ids.add(gameId);
-        } catch {
-          // Not a readable info file.
-        }
-      }
-    })
+  const products = (await Promise.all(directories.map(readGogProducts))).flat();
+  const ids = new Set(
+    products
+      .filter(({ gameId, rootGameId }) => gameId !== rootGameId)
+      .map(({ gameId }) => gameId)
   );
   return [...ids].sort((a, b) => a.localeCompare(b));
 };
@@ -188,7 +208,7 @@ const hasGogInfoFile = async (directory: string) =>
  * UniverseLAN walks up from its DLL's folder to the first folder with
  * `goggame-*.info` files and keeps its data under that game's id.
  */
-const findInfoDirectoryAbove = async (
+export const findInfoDirectoryAbove = async (
   directory: string,
   searchRoot: string
 ) => {

@@ -1,3 +1,5 @@
+import fs from "node:fs";
+
 /**
  * A small reader for Windows PE files (DLLs and executables): the machine
  * type, the version resource's file version and ProductName, and the names of
@@ -302,11 +304,25 @@ export const bufferSource = (buffer: Buffer): PeByteSource => ({
     ),
 });
 
+/** Opens a file as a byte source; the caller closes it. */
+export const openFileSource = async (filePath: string) => {
+  const handle = await fs.promises.open(filePath, "r");
+  const source: PeByteSource = {
+    read: async (offset, length) => {
+      const buffer = Buffer.alloc(length);
+      const { bytesRead } = await handle.read(buffer, 0, length, offset);
+      return buffer.subarray(0, bytesRead);
+    },
+  };
+  return { source, close: () => handle.close() };
+};
+
 const IMPORT_DIRECTORY_INDEX = 1;
 const DELAY_IMPORT_DIRECTORY_INDEX = 13;
 const MAX_IMPORT_DESCRIPTORS = 4096;
 const MAX_IMPORTS_PER_DLL = 65_536;
 const HEADER_READ_LENGTH = 4096;
+const MAX_RESOURCE_SECTION_LENGTH = 16 * 1024 * 1024;
 
 const readAsciiZAt = async (source: PeByteSource, offset: number) => {
   const chunk = await source.read(offset, MAX_EXPORT_NAME_LENGTH);
@@ -347,25 +363,19 @@ const readThunkNames = async (
   return names;
 };
 
-/**
- * The functions a PE file imports from one DLL, through its import table and
- * its delay-load table. Ordinal imports are listed as "#<ordinal>".
- */
-export const readPeImports = async (
-  source: PeByteSource,
-  dllName: string
-): Promise<string[]> => {
+const readPeHeaders = async (source: PeByteSource) => {
   const header = await source.read(0, HEADER_READ_LENGTH);
-  if (header.length < 64 || header.toString("latin1", 0, 2) !== "MZ") return [];
+  if (header.length < 64 || header.toString("latin1", 0, 2) !== "MZ")
+    return null;
   const peOffset = header.readUInt32LE(0x3c);
   const peHeader = await source.read(peOffset, HEADER_READ_LENGTH);
-  if (peHeader.length < 24 || peHeader.readUInt32LE(0) !== 0x4550) return [];
+  if (peHeader.length < 26 || peHeader.readUInt32LE(0) !== 0x4550) return null;
 
   const sectionCount = peHeader.readUInt16LE(6);
   const optionalHeaderSize = peHeader.readUInt16LE(20);
   const magic = peHeader.readUInt16LE(24);
   const is64 = magic === PE32_PLUS_MAGIC;
-  if (!is64 && magic !== PE32_MAGIC) return [];
+  if (!is64 && magic !== PE32_MAGIC) return null;
 
   const sectionTable = await source.read(
     peOffset + 24 + optionalHeaderSize,
@@ -382,6 +392,61 @@ export const readPeImports = async (
     const offset = directoriesOffset + index * 8;
     return offset + 4 <= peHeader.length ? peHeader.readUInt32LE(offset) : 0;
   };
+
+  return { sections, is64, directoryRva };
+};
+
+/**
+ * Strings of a file's version resource, such as CompanyName and
+ * ProductVersion. Only the resource section is read, so this is cheap for an
+ * installer of several gigabytes.
+ */
+export const readPeVersionStrings = async <Key extends string>(
+  source: PeByteSource,
+  keys: readonly Key[]
+): Promise<Record<Key, string | null>> => {
+  const values = Object.fromEntries(keys.map((key) => [key, null])) as Record<
+    Key,
+    string | null
+  >;
+  const headers = await readPeHeaders(source);
+  const resourceRva = headers?.directoryRva(RESOURCE_DIRECTORY_INDEX);
+  const section =
+    resourceRva &&
+    headers?.sections.find(
+      ({ virtualAddress, virtualSize, rawSize }) =>
+        resourceRva >= virtualAddress &&
+        resourceRva < virtualAddress + Math.max(virtualSize, rawSize)
+    );
+  if (!section) return values;
+
+  const area = await source.read(
+    section.rawOffset,
+    Math.min(section.rawSize, MAX_RESOURCE_SECTION_LENGTH)
+  );
+  const versionInfoIndex = area.lastIndexOf(VS_VERSION_INFO_KEY);
+  if (versionInfoIndex === -1) return values;
+
+  for (const key of keys) {
+    const encodedKey = Buffer.from(`${key}\0`, "utf16le");
+    const index = area.indexOf(encodedKey, versionInfoIndex);
+    if (index !== -1)
+      values[key] = readUtf16Value(area, index + encodedKey.length);
+  }
+  return values;
+};
+
+/**
+ * The functions a PE file imports from one DLL, through its import table and
+ * its delay-load table. Ordinal imports are listed as "#<ordinal>".
+ */
+export const readPeImports = async (
+  source: PeByteSource,
+  dllName: string
+): Promise<string[]> => {
+  const headers = await readPeHeaders(source);
+  if (!headers) return [];
+  const { sections, is64, directoryRva } = headers;
 
   const wanted = dllName.toLowerCase();
   const imports: string[] = [];

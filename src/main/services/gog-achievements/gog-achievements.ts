@@ -56,10 +56,10 @@ import {
   type GogGameFiles,
 } from "./gog-game-files";
 import {
+  openFileSource,
   readPeFile,
   readPeImports,
   toSdkVersion,
-  type PeByteSource,
 } from "./pe-file";
 import { missingExports } from "./universe-lan-builds";
 import {
@@ -107,18 +107,6 @@ const pathExists = (target: string) =>
     () => true,
     () => false
   );
-
-const fileSource = async (filePath: string) => {
-  const handle = await fs.promises.open(filePath, "r");
-  const source: PeByteSource = {
-    read: async (offset, length) => {
-      const buffer = Buffer.alloc(length);
-      const { bytesRead } = await handle.read(buffer, 0, length, offset);
-      return buffer.subarray(0, bytesRead);
-    },
-  };
-  return { source, close: () => handle.close() };
-};
 
 interface LaunchRecord {
   note(message: string): void;
@@ -510,7 +498,7 @@ const applyGoldberg = async (
           await fs.promises.readFile(replacementPath)
         ).exports;
         for (const executable of executables) {
-          const { source, close } = await fileSource(executable);
+          const { source, close } = await openFileSource(executable);
           try {
             const missing = missingExports(
               await readPeImports(source, dllName),

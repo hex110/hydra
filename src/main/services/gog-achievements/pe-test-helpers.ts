@@ -1,6 +1,6 @@
 /**
- * Builds small but well-formed PE files for tests: a version resource with a
- * ProductName, an export table and an import table, in two sections.
+ * Builds small but well-formed PE files for tests: a version resource with
+ * strings, an export table and an import table, in two sections.
  */
 
 const align = (value: number, to: number) => Math.ceil(value / to) * to;
@@ -13,7 +13,10 @@ const pad4 = (buffer: Buffer) =>
     Buffer.alloc(align(buffer.length, 4) - buffer.length),
   ]);
 
-const versionResource = (productName: string, fileVersion: number[]) => {
+const versionResource = (
+  strings: Record<string, string>,
+  fileVersion: number[]
+) => {
   const fixed = Buffer.alloc(52);
   fixed.writeUInt32LE(0xfeef04bd, 0);
   fixed.writeUInt32LE(0x00010000, 4);
@@ -27,15 +30,12 @@ const versionResource = (productName: string, fileVersion: number[]) => {
     return pad4(Buffer.concat([head, utf16z(key)]));
   };
 
-  const productNameValue = utf16z(productName);
-  const productNameEntry = pad4(
-    Buffer.concat([
-      header("ProductName", productNameValue.length / 2, 1),
-      productNameValue,
-    ])
-  );
+  const entries = Object.entries(strings).map(([key, text]) => {
+    const value = utf16z(text);
+    return pad4(Buffer.concat([header(key, value.length / 2, 1), value]));
+  });
   const stringTable = pad4(
-    Buffer.concat([header("040904b0", 0, 1), productNameEntry])
+    Buffer.concat([header("040904b0", 0, 1), ...entries])
   );
   const stringFileInfo = pad4(
     Buffer.concat([header("StringFileInfo", 0, 1), stringTable])
@@ -51,6 +51,8 @@ const versionResource = (productName: string, fileVersion: number[]) => {
 export interface PeFixtureOptions {
   machine?: "x64" | "x86";
   productName?: string;
+  /** Other version strings, e.g. CompanyName. */
+  versionStrings?: Record<string, string>;
   fileVersion?: [number, number, number, number];
   exports?: string[];
   imports?: Record<string, string[]>;
@@ -61,6 +63,7 @@ export interface PeFixtureOptions {
 export const buildPeFile = ({
   machine = "x64",
   productName = "GOG Galaxy",
+  versionStrings = {},
   fileVersion = [1, 148, 3, 0],
   exports = [],
   imports = {},
@@ -121,7 +124,10 @@ export const buildPeFile = ({
   if (extraData) putString(extraData);
 
   const dataSection = Buffer.concat(data);
-  const resourceSection = versionResource(productName, fileVersion);
+  const resourceSection = versionResource(
+    { ...versionStrings, ProductName: productName },
+    fileVersion
+  );
   const resourceRva = align(
     dataRva + Math.max(dataSection.length, 1),
     sectionAlignment

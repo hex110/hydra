@@ -6,6 +6,7 @@ import {
   readIdentifierStrings,
   readPeFile,
   readPeImports,
+  readPeVersionStrings,
   toSdkVersion,
 } from "./pe-file.ts";
 import { buildPeFile } from "./pe-test-helpers.ts";
@@ -51,6 +52,38 @@ describe("readPeFile", () => {
       productName: null,
       exports: [],
     });
+  });
+});
+
+describe("readPeVersionStrings", () => {
+  it("reads the asked strings and leaves missing ones empty", async () => {
+    const file = buildPeFile({
+      machine: "x86",
+      productName: "Game - Expansion      ",
+      versionStrings: { CompanyName: "GOG.com   " },
+    });
+
+    assert.deepEqual(
+      await readPeVersionStrings(bufferSource(file), [
+        "CompanyName",
+        "ProductName",
+        "ProductVersion",
+      ]),
+      {
+        CompanyName: "GOG.com",
+        ProductName: "Game - Expansion",
+        ProductVersion: null,
+      }
+    );
+  });
+
+  it("returns empty strings for files that are not PE files", async () => {
+    assert.deepEqual(
+      await readPeVersionStrings(bufferSource(Buffer.from("no")), [
+        "CompanyName",
+      ]),
+      { CompanyName: null }
+    );
   });
 });
 
