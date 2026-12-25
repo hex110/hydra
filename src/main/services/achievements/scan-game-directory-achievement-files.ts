@@ -10,6 +10,8 @@ import {
   readDirectorySafe,
 } from "./game-directory.js";
 import { findSteamSettingsDirectories } from "./metadata-export/find-steam-settings-directories.js";
+import { findGoldbergSaveFolderNames } from "./goldberg-save-folder.js";
+import { scanObjectIdFolder } from "./scan-nested-achievement-files.js";
 import { findGogRootGameIds } from "../gog-achievements/gog-game-files.js";
 import {
   UNIVERSE_LAN_ACHIEVEMENTS_FILE_NAME,
@@ -42,12 +44,21 @@ export interface GameDirectoryLocations {
   steamSettingsDirectories: string[];
   /** GOG game ids UniverseLAN keeps its data under, from goggame-*.info. */
   gogRootGameIds: string[];
+  /** Folders under `%APPDATA%` the game's Goldberg config saves to. */
+  goldbergSaveFolderNames: string[];
+}
+
+/** Where to look for the game's saves in a custom Goldberg folder. */
+export interface GoldbergSaveScope {
+  appDataPath: string;
+  objectIds: string[];
 }
 
 export const EMPTY_GAME_DIRECTORY_LOCATIONS: GameDirectoryLocations = {
   bases: [],
   steamSettingsDirectories: [],
   gogRootGameIds: [],
+  goldbergSaveFolderNames: [],
 };
 
 export const resolveGameDirectoryLocations = async (
@@ -64,6 +75,9 @@ export const resolveGameDirectoryLocations = async (
     bases,
     steamSettingsDirectories,
     gogRootGameIds: await findGogRootGameIds(bases),
+    goldbergSaveFolderNames: await findGoldbergSaveFolderNames(
+      steamSettingsDirectories
+    ),
   };
 };
 
@@ -152,6 +166,23 @@ const findUniverseLanFiles = async (
   return achievementFiles;
 };
 
+const findGoldbergSaveFolderFiles = async (
+  folderNames: string[],
+  { appDataPath, objectIds }: GoldbergSaveScope
+): Promise<AchievementFile[]> => {
+  const filePaths = await Promise.all(
+    folderNames.flatMap((folderName) =>
+      objectIds.map((objectId) =>
+        scanObjectIdFolder(path.join(appDataPath, folderName, objectId))
+      )
+    )
+  );
+
+  return filePaths
+    .flat()
+    .map((filePath) => ({ type: Cracker.goldberg, filePath }));
+};
+
 /**
  * `localAppDataPaths` are where UniverseLAN keeps its per-game data: the
  * user's `%LOCALAPPDATA%`, or the one inside the game's Wine prefix.
@@ -161,17 +192,21 @@ export const findAchievementFilesInLocations = async (
     bases,
     steamSettingsDirectories,
     gogRootGameIds = [],
+    goldbergSaveFolderNames = [],
   }: GameDirectoryLocations,
-  localAppDataPaths: string[] = []
+  localAppDataPaths: string[] = [],
+  goldbergSaveScope?: GoldbergSaveScope
 ): Promise<AchievementFile[]> => {
   if (!bases.length && !steamSettingsDirectories.length) return [];
 
-  const [relativeFiles, steamSettingsFiles, universeLanFiles] =
-    await Promise.all([
-      findRelativeFiles(bases),
-      findSteamSettingsFiles(steamSettingsDirectories),
-      findUniverseLanFiles(localAppDataPaths, gogRootGameIds),
-    ]);
+  const files = await Promise.all([
+    findRelativeFiles(bases),
+    findSteamSettingsFiles(steamSettingsDirectories),
+    findUniverseLanFiles(localAppDataPaths, gogRootGameIds),
+    goldbergSaveScope
+      ? findGoldbergSaveFolderFiles(goldbergSaveFolderNames, goldbergSaveScope)
+      : [],
+  ]);
 
-  return [...relativeFiles, ...steamSettingsFiles, ...universeLanFiles];
+  return files.flat();
 };

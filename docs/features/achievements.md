@@ -16,6 +16,17 @@ it, unless they are already there. It runs in the background, shows its
 progress in the launcher status and stops when the game closes. The code is in
 `src/main/services/achievements/metadata-export/`.
 
+### Goldberg save folders
+
+Goldberg writes unlocks to `%APPDATA%\GSE Saves\<AppId>\achievements.json`
+(older builds: `Goldberg SteamEmu Saves`), in the game's prefix on Linux. Some
+repacks rename that folder with `saves_folder_name` in
+`steam_settings/configs.user.ini`, so Hydra reads the name from there and looks
+in that folder as well. Only a plain folder name is accepted, because **Reset
+achievements** deletes the files found. The code is in
+`goldberg-save-folder.ts`. A `local_save_path` in the same file, which moves
+the saves out of `%APPDATA%`, is not read.
+
 ### RUNE and CODEX achievement lists
 
 RUNE and CODEX ship as `steam_api64.dll` and `steam_emu.ini` (plus a `.rne` or

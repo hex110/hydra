@@ -243,6 +243,9 @@ const getPathFromCracker = (cracker: Cracker) => {
   throw new Error(`Cracker ${cracker} not implemented`);
 };
 
+export const getEmulatorAppDataPath = (winePrefixPath = "") =>
+  path.join(winePrefixPath, appData);
+
 export const getEmulatorSaveFolders = (winePrefixPath = "") =>
   getPathFromCracker(Cracker.goldberg).map(({ folderPath }) =>
     path.join(winePrefixPath, folderPath)

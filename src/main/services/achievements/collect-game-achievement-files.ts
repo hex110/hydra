@@ -6,6 +6,7 @@ import {
   findAchievementFileInSteamPath,
   findAchievementFiles,
   getAlternativeObjectIds,
+  getEmulatorAppDataPath,
 } from "./find-achievement-files";
 import { findGameDirectoryAchievementFiles } from "./find-game-directory-achievement-files";
 import { resolveGameExecutablePath } from "./resolve-game-executable-path";
@@ -73,6 +74,10 @@ export const collectGameAchievementFiles = async (
     findGameDirectoryAchievementFiles(resolveGameExecutablePath(game), {
       awaitLocations: awaitGameDirectoryLocations,
       localAppDataPaths: getLocalAppDataPaths(game),
+      goldbergSaveScope: {
+        appDataPath: getEmulatorAppDataPath(getEffectiveWinePrefixPath(game)),
+        objectIds: getAlternativeObjectIds(game.objectId),
+      },
     }),
   ]);
 

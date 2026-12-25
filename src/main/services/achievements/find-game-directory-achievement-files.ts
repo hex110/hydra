@@ -6,6 +6,7 @@ import {
   findAchievementFilesInLocations,
   resolveGameDirectoryLocations,
   type GameDirectoryLocations,
+  type GoldbergSaveScope,
 } from "./scan-game-directory-achievement-files";
 import { createThrottledCache } from "./throttled-cache";
 
@@ -27,20 +28,30 @@ export const findGameDirectoryAchievementFiles = (
   {
     awaitLocations = false,
     localAppDataPaths = [] as string[],
-  }: { awaitLocations?: boolean; localAppDataPaths?: string[] } = {}
+    goldbergSaveScope,
+  }: {
+    awaitLocations?: boolean;
+    localAppDataPaths?: string[];
+    goldbergSaveScope?: GoldbergSaveScope;
+  } = {}
 ): Promise<AchievementFile[]> => {
   if (!executablePath) return Promise.resolve([]);
 
   if (!awaitLocations) {
     return findAchievementFilesInLocations(
       locationsCache.get(executablePath),
-      localAppDataPaths
+      localAppDataPaths,
+      goldbergSaveScope
     );
   }
 
   return locationsCache
     .resolve(executablePath)
     .then((locations) =>
-      findAchievementFilesInLocations(locations, localAppDataPaths)
+      findAchievementFilesInLocations(
+        locations,
+        localAppDataPaths,
+        goldbergSaveScope
+      )
     );
 };
