@@ -769,6 +769,33 @@ The 2026-12-20 sync found 25 more pull requests on `main` (Hydra 5.0.2 and
   Windows-only (taskbar pins, WebView2, PowerShell flags, exe version info),
   CI, the Recap takeover or version bumps.
 
+Between 2026-12-20 and 2026-12-27 upstream rewrote its published history again,
+every branch and tag included. No upstream commit shares a merge-base with this
+fork any more, so upstream refs can only be compared by tree or by commit
+title. The release branches hold the same work as before; the rewrite took out
+the built-in archive passwords, renamed `Cracker` to `AchievementSource` and
+made names in tests and docs generic. We keep ours as they are. The 2026-12-27
+sync went through Hydra 5.0.4 and the work after it on `main`, all native:
+
+- **Ported:** a slow source host no longer holds up the others when Hydra
+  refreshes its own copies of the sources (#3393); a resumed HTTP download
+  keeps its progress while it connects, instead of showing and saving 0%
+  (from #3332).
+- **Taken:** axios 1.22.0, which upstream's `web/` is moving to. The 1.18.0 we
+  had is covered by several security advisories.
+- **Not ported, worth a look by hand:** the rest of #3332. One failed
+  connection still stops all of ours, and after two failures the rest of the
+  file comes over a single connection. Its torrent half (check files only when
+  they changed) needs the C++ torrent bridge, like #3330.
+- **Watch:** Hydra 5.0.4 matches sources on the user's computer and no longer
+  sends them to the API (#3358). Adding a source here still goes through
+  `POST /download-sources`, and the catalogue's source filter uses the
+  fingerprint it returns. The API still answered on 2026-12-27, but Hydra 5 no
+  longer calls those routes, so they may go away.
+- **Skipped:** everything else, which is GPUI, Big Picture, Recomps, profile
+  widgets, the in-game overlay, Steam sync, Epic prefixes, store prices, CI or
+  version bumps.
+
 ## See and steer what Hydra does to a game
 
 Decided 2026-10-29. The goal is that installing a game and pressing Play is
