@@ -331,3 +331,24 @@ export function clampProgress(progress: number): number {
   if (!Number.isFinite(progress)) return 0;
   return Math.max(0, Math.min(progress, 1));
 }
+
+/**
+ * A resumed download doesn't know the file's size until the server answers, so
+ * its own progress is 0 until then. The saved size stands in. Stays under
+ * 100%, which marks a download as complete.
+ */
+export function resolveResumedProgress(input: {
+  progress: number;
+  bytesDownloaded: number;
+  fileSize: number;
+  savedFileSize: number | null | undefined;
+}): number {
+  const progress = clampProgress(input.progress);
+  if (progress > 0 || input.fileSize > 0 || !input.savedFileSize) {
+    return progress;
+  }
+  return Math.min(
+    clampProgress(input.bytesDownloaded / input.savedFileSize),
+    INCOMPLETE_BATCH_PROGRESS_LIMIT
+  );
+}

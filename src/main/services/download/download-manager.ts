@@ -74,9 +74,9 @@ import {
   type JsHttpDownloaderStatus,
 } from "./js-http-downloader";
 import {
-  clampProgress,
   getJsBatchProgress,
   isRetryableHttpStatus,
+  resolveResumedProgress,
   sampleJsBatchSpeed,
 } from "./js-http-downloader-helpers";
 import { getDirectorySize } from "@main/events/helpers/get-directory-size";
@@ -663,7 +663,12 @@ export class DownloadManager {
         }
       }
 
-      progress = clampProgress(progress);
+      progress = resolveResumedProgress({
+        progress,
+        bytesDownloaded,
+        fileSize,
+        savedFileSize: download.fileSize,
+      });
 
       const effectiveFileSize = fileSize > 0 ? fileSize : download.fileSize;
 
