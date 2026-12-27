@@ -17,6 +17,8 @@ sources**.
 - Each source's JSON is downloaded to `<userData>/download-sources/<id>.json`
   when it is added, on startup and when you press **Sync sources**. Automatic
   refreshes skip copies younger than six hours.
+  Up to four hosts are read at once, one source at a time per host, so a slow
+  or dead host only holds up its own sources.
 - Release titles are cleaned the same way library folders are
   ([library scanning](library-scanning.md)): bracketed tags, versions, build
   numbers and release group names are removed

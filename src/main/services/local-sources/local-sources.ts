@@ -6,6 +6,7 @@ import { logger } from "@main/services/logger";
 import { SystemPath } from "@main/services/system-path";
 import { getSourceSession } from "./source-session";
 import { verifySourceInBrowser } from "./source-verification";
+import { refreshByHost } from "./refresh-by-host";
 import { AnkerGamesCatalogue } from "@main/services/ankergames/catalogue";
 import {
   buildSourceIndex,
@@ -67,7 +68,9 @@ const isCloudflareChallenge = (response: Response, body: string) =>
 export class LocalSources {
   private static readonly indexes = new Map<string, SourceIndex>();
   private static readonly refreshes = new Map<string, Promise<void>>();
-  private static statuses: Record<string, LocalSourceStatus> | null = null;
+  private static statuses: Promise<Record<string, LocalSourceStatus>> | null =
+    null;
+  private static statusWrites: Promise<void> = Promise.resolve();
 
   public static async isEnabled() {
     const preferences = await db
@@ -78,17 +81,31 @@ export class LocalSources {
     return preferences?.matchDownloadSourcesLocally !== false;
   }
 
+  // Holds the promise, so sources refreshed side by side share one record.
+  private static loadStatuses() {
+    this.statuses ??= readJson<Record<string, LocalSourceStatus>>(
+      getStatusPath()
+    ).then((statuses) => statuses ?? {});
+    return this.statuses;
+  }
+
+  /** Writes one at a time, so an older snapshot can't land last. */
+  private static saveStatuses() {
+    const write = this.statusWrites.then(async () =>
+      writeJson(getStatusPath(), await this.loadStatuses())
+    );
+    this.statusWrites = write.catch(() => undefined);
+    return write;
+  }
+
   public static async getStatuses(): Promise<LocalSourceStatus[]> {
-    this.statuses ??=
-      (await readJson<Record<string, LocalSourceStatus>>(getStatusPath())) ??
-      {};
-    return Object.values(this.statuses);
+    return Object.values(await this.loadStatuses());
   }
 
   private static async setStatus(status: LocalSourceStatus) {
-    await this.getStatuses();
-    this.statuses![status.sourceId] = status;
-    await writeJson(getStatusPath(), this.statuses);
+    const statuses = await this.loadStatuses();
+    statuses[status.sourceId] = status;
+    await this.saveStatuses();
   }
 
   /** Downloads a source again when its copy is missing, stale or `force` is set. */
@@ -186,23 +203,38 @@ export class LocalSources {
   }
 
   public static async refreshAll(force = false) {
+    await Promise.all([
+      this.refreshAnkerGames(force),
+      this.refreshSources(force),
+    ]);
+  }
+
+  private static async refreshAnkerGames(force: boolean) {
     if (await AnkerGamesCatalogue.isEnabled()) {
       await AnkerGamesCatalogue.refresh(force);
     }
+  }
+
+  private static async refreshSources(force: boolean) {
     if (!(await this.isEnabled())) return;
-    const sources = await downloadSourcesSublevel.values().all();
-    for (const source of sources) {
-      await this.refresh(source, force);
-    }
+    await refreshByHost(
+      await downloadSourcesSublevel.values().all(),
+      (source) => this.refresh(source, force),
+      (source, error) =>
+        logger.error("[LocalSources] Could not store source", {
+          name: source.name,
+          error,
+        })
+    );
   }
 
   public static async forget(sourceId: string) {
     this.indexes.delete(sourceId);
     await fs.promises.rm(getCachePath(sourceId), { force: true });
-    await this.getStatuses();
-    if (this.statuses && sourceId in this.statuses) {
-      delete this.statuses[sourceId];
-      await writeJson(getStatusPath(), this.statuses);
+    const statuses = await this.loadStatuses();
+    if (sourceId in statuses) {
+      delete statuses[sourceId];
+      await this.saveStatuses();
     }
   }
 
